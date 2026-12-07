@@ -8,7 +8,7 @@
 
 *基米奶君主（主模型）统筹全局与改写 · 小基米奶（本家 Gemini 轻量档）优先冲锋 · DS 娘大肥鱼（DeepSeek · BYOK）省额只读分流*
 
-[中文文档](./README.md) · [English](./README.en.md)
+[中文文档](./README.md) · [English](./README.en.md) · [更新日志](./CHANGELOG.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg)](https://nodejs.org/)

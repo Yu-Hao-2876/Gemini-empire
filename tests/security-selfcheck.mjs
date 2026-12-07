@@ -147,7 +147,7 @@ await runCase('SEC-07', '防目录穿越、强制 HTTPS 传输与本家 Gemini �
   return '越界文件已拦截、非本地 http 已封禁、Gemini 档位校验通过';
 });
 
-await runCase('SEC-08', 'v1.0.4 积极分流路由：局部改测、独立模块、低门槛并发扇出与跨号工单导流', async () => {
+await runCase('SEC-08', 'v1.1.0 积极分流路由：局部改测、独立模块、低门槛并发扇出与跨号工单导流', async () => {
   const store = new Store(path.join(SANDBOX_DATA, 's8'));
   const autoCfg = store.getConfig();
 

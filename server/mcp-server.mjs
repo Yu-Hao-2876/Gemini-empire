@@ -23035,7 +23035,7 @@ function formatTaskResultText(res, title) {
 }
 var server = new McpServer({
   name: "gemini-empire",
-  version: "1.0.4"
+  version: "1.1.0"
 });
 server.registerResource(
   "gemini-empire-dashboard",

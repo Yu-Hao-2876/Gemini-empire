@@ -1,7 +1,7 @@
 import { GEMINI_SUBAGENT_TIERS } from './store.mjs';
 
 /**
- * 猫猫帝国 · Gemini 多智能体路由决策器 (v1.0.4)
+ * 猫猫帝国 · Gemini 多智能体路由决策器 (v1.1.0)
  *
  * 权责与高效分流原则：
  * 1. 高耦合核心架构/最终安全审阅 (code_review_or_edit) -> 始终锁归基米奶君主或其同级高配模型 (inherit)
