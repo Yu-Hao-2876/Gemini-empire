@@ -123,7 +123,7 @@ function formatTaskResultText(res, title) {
 
 const server = new McpServer({
   name: 'gemini-empire',
-  version: '1.0.3',
+  version: '1.0.4',
 });
 
 // 1. 注册可视化控制台 UI 资源
@@ -201,7 +201,14 @@ server.registerTool(
       '查询猫猫帝国当前路由模式、统计数据，并针对指定任务类型给出最优派发目标建议（小基米奶 Gemini vs 大肥鱼 DeepSeek vs 君主同级模型）。',
     inputSchema: {
       taskKind: z
-        .enum(['quick_lookup', 'read_analyze', 'batch_research', 'code_review_or_edit'])
+        .enum([
+          'quick_lookup',
+          'read_analyze',
+          'batch_research',
+          'local_edit_and_test',
+          'modular_dev',
+          'code_review_or_edit',
+        ])
         .optional()
         .describe('即将执行的任务类型'),
       batchSize: z.number().int().min(1).max(50).optional().describe('子任务数量，默认为 1'),
@@ -214,7 +221,14 @@ server.registerTool(
   async ({ taskKind = 'read_analyze', batchSize = 1, quotaPressure = 'normal' } = {}) => {
     const config = store.getConfig();
     const stats = store.getStats();
-    const recommendation = recommendRoute({ config, taskKind, batchSize, quotaPressure });
+    const apiResolved = resolveDeepSeekApiConfig(store);
+    const recommendation = recommendRoute({
+      config,
+      taskKind,
+      batchSize,
+      quotaPressure,
+      hasByokConfigured: apiResolved.configured,
+    });
     const payload = { config, stats, recommendation };
 
     const text = [

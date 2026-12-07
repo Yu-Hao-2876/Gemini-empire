@@ -147,6 +147,30 @@ await runCase('SEC-07', '防目录穿越、强制 HTTPS 传输与本家 Gemini �
   return '越界文件已拦截、非本地 http 已封禁、Gemini 档位校验通过';
 });
 
+await runCase('SEC-08', 'v1.0.4 积极分流路由：局部改测、独立模块、低门槛并发扇出与跨号工单导流', async () => {
+  const store = new Store(path.join(SANDBOX_DATA, 's8'));
+  const autoCfg = store.getConfig();
+
+  // 1) 局部改测默认走小基米奶 self 闭环
+  const localEdit = recommendRoute({ config: autoCfg, taskKind: 'local_edit_and_test', hasByokConfigured: true });
+  assert.equal(localEdit.target, 'little_gemini');
+  assert.match(localEdit.recommendedTool, /TypeName="self"/);
+
+  // 2) 独立模块常规走小基米奶，额度吃紧导流至 agy-handoff 跨号工单
+  const modNormal = recommendRoute({ config: autoCfg, taskKind: 'modular_dev', batchSize: 2, quotaPressure: 'normal' });
+  assert.equal(modNormal.target, 'little_gemini');
+  const modHigh = recommendRoute({ config: autoCfg, taskKind: 'modular_dev', quotaPressure: 'high' });
+  assert.equal(modHigh.target, 'handoff_queue');
+
+  // 3) Auto 模式下 >=2 路只读分析在已配 BYOK 时积极分流大肥鱼，未配 Key 时平滑回退小基米奶
+  const batchWithKey = recommendRoute({ config: autoCfg, taskKind: 'read_analyze', batchSize: 2, hasByokConfigured: true });
+  assert.equal(batchWithKey.target, 'fat_fish');
+  const batchNoKey = recommendRoute({ config: autoCfg, taskKind: 'read_analyze', batchSize: 2, hasByokConfigured: false });
+  assert.equal(batchNoKey.target, 'little_gemini');
+
+  return '开发分流、跨号工单导流与 >=2 路 BYOK 并发扇出均通过';
+});
+
 fs.rmSync(SANDBOX_DATA, { recursive: true, force: true });
 
 const failed = results.filter((r) => !r.passed).length;

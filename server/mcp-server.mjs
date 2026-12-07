@@ -21877,18 +21877,18 @@ var Store = class {
 };
 
 // src/server/router.mjs
-function resolveGeminiTier(config2, taskKind) {
+function resolveGeminiTier(config2) {
   const tierId = config2?.geminiSubagentTier || "hydrogen";
-  const tier = GEMINI_SUBAGENT_TIERS[tierId] || GEMINI_SUBAGENT_TIERS.hydrogen;
-  return tier;
+  return GEMINI_SUBAGENT_TIERS[tierId] || GEMINI_SUBAGENT_TIERS.hydrogen;
 }
 function recommendRoute({
   config: config2,
   taskKind = "read_analyze",
-  // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'code_review_or_edit'
+  // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit'
   batchSize = 1,
-  quotaPressure = "normal"
+  quotaPressure = "normal",
   // 'normal' | 'high' | 'exhausted'
+  hasByokConfigured = true
 }) {
   if (taskKind === "code_review_or_edit") {
     return {
@@ -21896,22 +21896,89 @@ function recommendRoute({
       workerLabel: "\u57FA\u7C73\u5976\u541B\u4E3B / \u540C\u7EA7\u9AD8\u914D\u6A21\u578B (\u5982 Gemini 4 Neon)",
       recommendedTool: 'main_agent_or_invoke_subagent(Model="inherit")',
       permissionMode: "full",
-      reason: "\u6700\u7EC8\u4EE3\u7801\u4FEE\u6539\u4E0E\u5BA1\u9605\u7531\u541B\u4E3B\u672C\u4EBA\u6216\u540C\u7B49\u7EA7\u6A21\u578B\u628A\u5173\uFF0C\u786E\u4FDD\u4EE3\u7801\u8D28\u91CF\u4E0E\u4E0A\u4E0B\u6587\u4E00\u81F4\u6027\u3002"
+      reason: "\u6700\u7EC8\u6838\u5FC3\u4EE3\u7801\u4FEE\u6539\u4E0E\u9AD8\u98CE\u9669\u5BA1\u9605\u7531\u541B\u4E3B\u672C\u4EBA\u6216\u540C\u7B49\u7EA7\u6A21\u578B\u628A\u5173\uFF0C\u786E\u4FDD\u67B6\u6784\u4E0E\u4E0A\u4E0B\u6587\u4E00\u81F4\u6027\u3002"
     };
   }
   const mode = config2.routingMode || "auto";
-  const geminiTier = resolveGeminiTier(config2, taskKind);
-  if (mode === "eco_deepseek") {
+  const geminiTier = resolveGeminiTier(config2);
+  const canUseFatFish = hasByokConfigured || config2.deepseekEngine !== "deepseek-api";
+  if (taskKind === "modular_dev") {
+    if (quotaPressure === "high" || quotaPressure === "exhausted") {
+      return {
+        target: "handoff_queue",
+        workerLabel: "\u8DE8\u8D26\u53F7\u5F00\u53D1\u5DE5\u5355 (agy-handoff / \u526F\u8D26\u53F7)",
+        recommendedTool: "handoff.mjs task-create (\u62C6\u5355\u4EA4\u7531\u526F\u8D26\u53F7\u9886\u5355\u5F00\u53D1\u4E0E\u81EA\u6D4B)",
+        permissionMode: "handoff",
+        reason: "\u5F53\u524D\u672C\u5BB6\u989D\u5EA6\u5403\u7D27\uFF0C\u72EC\u7ACB\u6A21\u5757\u5F00\u53D1\u5EFA\u8BAE\u62C6\u4E3A\u6807\u51C6\u5316\u8DE8\u53F7\u5DE5\u5355\uFF0C\u7531\u526F\u8D26\u53F7\u5728\u72EC\u7ACB\u4F1A\u8BDD\u4E2D\u6EE1\u8840\u5F00\u53D1\u5E76\u56DE\u4F20\u9A8C\u6536\u62A5\u544A\u3002"
+      };
+    }
+    if (mode === "eco_deepseek" && config2.allowControlledEdit && canUseFatFish) {
+      return {
+        target: "fat_fish",
+        workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u53D7\u63A7\u7F16\u8F91)",
+        recommendedTool: 'delegate_deepseek(permissionMode="controlled_edit")',
+        permissionMode: "controlled_edit",
+        reason: "\u5F53\u524D\u5904\u4E8E\u7701\u989D\u6A21\u5F0F\u4E14\u5DF2\u89E3\u9501\u53D7\u63A7\u7F16\u8F91\u5B89\u5168\u9501\uFF0C\u53EF\u7531\u5927\u80A5\u9C7C\u5728\u660E\u786E\u6587\u4EF6\u8FB9\u754C\u5185\u5B8C\u6210\u6A21\u5757\u8349\u7A3F\uFF0C\u518D\u7531\u541B\u4E3B\u590D\u6838\u3002"
+      };
+    }
     return {
-      target: "fat_fish",
-      workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u53EA\u8BFB\u5206\u6D41)",
-      recommendedTool: batchSize > 1 ? "delegate_deepseek_batch" : "delegate_deepseek",
+      target: "little_gemini",
+      workerLabel: `\u5C0F\u57FA\u7C73\u5976 (${geminiTier.label} \xB7 \u6A21\u5757\u5F00\u53D1\u4E0E\u81EA\u6D4B)`,
+      geminiTier: geminiTier.id,
+      recommendedTool: `invoke_subagent(TypeName="self", Model="${geminiTier.invokeModel}")`,
+      permissionMode: "controlled_edit",
+      reason: batchSize >= 2 ? `\u68C0\u6D4B\u5230 ${batchSize} \u4E2A\u72EC\u7ACB\u5F00\u53D1\u6A21\u5757\uFF0C\u5EFA\u8BAE\u5E76\u884C\u6D3E\u53D1\u591A\u4E2A\u5C0F\u57FA\u7C73\u5976 (self + ${geminiTier.invokeModel}) \u5404\u81EA\u5F00\u53D1\u81EA\u6D4B\uFF0C\u518D\u7531\u541B\u4E3B\u6C47\u603B\u7EC8\u5BA1\u3002` : `\u8FB9\u754C\u6E05\u6670\u7684\u72EC\u7ACB\u6A21\u5757\u5F00\u53D1\u4F18\u5148\u6D3E\u53D1\u5C0F\u57FA\u7C73\u5976 (self + ${geminiTier.invokeModel}) \u95ED\u73AF\u5B9E\u73B0\u5E76\u81EA\u6D4B\uFF0C\u51CF\u5C11\u9AD8\u914D\u4E3B\u6A21\u578B\u6D88\u8017\u3002`
+    };
+  }
+  if (taskKind === "local_edit_and_test") {
+    if (mode === "eco_deepseek" && config2.allowControlledEdit && canUseFatFish) {
+      return {
+        target: "fat_fish",
+        workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u53D7\u63A7\u5C40\u90E8\u6539\u6D4B)",
+        recommendedTool: 'delegate_deepseek(permissionMode="controlled_edit")',
+        permissionMode: "controlled_edit",
+        reason: "\u7701\u989D\u6A21\u5F0F\u4E0B\u5DF2\u89E3\u9501\u53D7\u63A7\u7F16\u8F91\uFF0C\u4EA4\u7531\u5927\u80A5\u9C7C\u5B8C\u6210\u5C40\u90E8\u6539\u5199\u4E0E\u5EFA\u8BAE\uFF0C\u6700\u7EC8\u7531\u541B\u4E3B\u6838\u9A8C\u3002"
+      };
+    }
+    if (quotaPressure === "exhausted") {
+      return {
+        target: "handoff_queue",
+        workerLabel: "\u8DE8\u8D26\u53F7\u5F00\u53D1\u5DE5\u5355 (agy-handoff)",
+        recommendedTool: "handoff.mjs task-create",
+        permissionMode: "handoff",
+        reason: "\u672C\u5BB6\u989D\u5EA6\u5DF2\u89C1\u5E95\uFF0C\u5EFA\u8BAE\u5C06\u5C40\u90E8\u6539\u6D4B\u4EFB\u52A1\u5199\u5165\u9ED1\u5323\u5B50\u5DE5\u5355\uFF0C\u5207\u53F7\u540E\u4E00\u952E\u63A5\u76D8\u3002"
+      };
+    }
+    return {
+      target: "little_gemini",
+      workerLabel: `\u5C0F\u57FA\u7C73\u5976 (${geminiTier.label} \xB7 \u5C40\u90E8\u6539\u6D4B\u95ED\u73AF)`,
+      geminiTier: geminiTier.id,
+      recommendedTool: `invoke_subagent(TypeName="self", Model="${geminiTier.invokeModel}")`,
+      permissionMode: "controlled_edit",
+      reason: `\u660E\u786E\u8FB9\u754C\u7684\u5C40\u90E8\u4FEE\u590D\u3001\u5DE5\u5177\u51FD\u6570\u6216\u5355\u6D4B\u7F16\u5199\u4F18\u5148\u6D3E\u53D1\u5C0F\u57FA\u7C73\u5976 (self + ${geminiTier.invokeModel}) \u4FEE\u6539\u5E76\u8FD0\u884C\u6D4B\u8BD5\u56DE\u62A5\uFF0C\u541B\u4E3B\u590D\u6838\u628A\u5173\u3002`
+    };
+  }
+  if (mode === "eco_deepseek") {
+    if (canUseFatFish) {
+      return {
+        target: "fat_fish",
+        workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u53EA\u8BFB\u5206\u6D41)",
+        recommendedTool: batchSize > 1 ? "delegate_deepseek_batch" : "delegate_deepseek",
+        permissionMode: "read_only",
+        reason: "\u5F53\u524D\u5904\u4E8E\u3010\u7701\u989D\u4F18\u5148\u5927\u80A5\u9C7C (eco_deepseek)\u3011\u6A21\u5F0F\uFF0C\u53EA\u8BFB\u8C03\u7814\u4E0E\u4FEE\u6539\u5EFA\u8BAE\u4F18\u5148\u4EA4\u7531\u5927\u80A5\u9C7C\u5904\u7406\uFF0C\u8282\u7701\u672C\u5BB6 Gemini \u989D\u5EA6\u3002"
+      };
+    }
+    return {
+      target: "little_gemini",
+      workerLabel: `\u5C0F\u57FA\u7C73\u5976 (${geminiTier.label} \xB7 BYOK \u672A\u914D\u7F6E\u81EA\u52A8\u56DE\u9000)`,
+      geminiTier: geminiTier.id,
+      recommendedTool: `invoke_subagent(TypeName="research", Model="${geminiTier.invokeModel}")`,
       permissionMode: "read_only",
-      reason: "\u5F53\u524D\u5904\u4E8E\u3010\u7701\u989D\u4F18\u5148\u5927\u80A5\u9C7C (eco_deepseek)\u3011\u6A21\u5F0F\uFF0C\u53EA\u8BFB\u8C03\u7814\u4E0E\u4FEE\u6539\u5EFA\u8BAE\u4F18\u5148\u4EA4\u7531\u5927\u80A5\u9C7C\u5904\u7406\uFF0C\u8282\u7701\u672C\u5BB6 Gemini \u989D\u5EA6\u3002"
+      reason: "\u5F53\u524D\u5904\u4E8E\u7701\u989D\u6A21\u5F0F\u4F46\u5C1A\u672A\u914D\u7F6E\u5916\u90E8 DeepSeek BYOK \u51ED\u8BC1\uFF0C\u5DF2\u5E73\u6ED1\u56DE\u9000\u81F3\u672C\u5BB6\u5C0F\u57FA\u7C73\u5976\u6267\u884C\u3002"
     };
   }
   if (mode === "gemini_first") {
-    if (quotaPressure === "exhausted") {
+    if (quotaPressure === "exhausted" && canUseFatFish) {
       return {
         target: "fat_fish",
         workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u515C\u5E95)",
@@ -21929,22 +21996,22 @@ function recommendRoute({
       reason: `\u5F53\u524D\u5904\u4E8E\u3010\u4F18\u5148\u672C\u5BB6 (gemini_first)\u3011\u6A21\u5F0F\uFF0C\u6309\u60A8\u7684\u914D\u7F6E\u4F18\u5148\u6D3E\u53D1 ${geminiTier.label} \u6267\u884C\u3002`
     };
   }
-  if (quotaPressure === "high" || quotaPressure === "exhausted") {
+  if ((quotaPressure === "high" || quotaPressure === "exhausted") && canUseFatFish) {
     return {
       target: "fat_fish",
-      workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u5206\u6D41)",
+      workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u51CF\u538B\u5206\u6D41)",
       recommendedTool: batchSize > 1 ? "delegate_deepseek_batch" : "delegate_deepseek",
       permissionMode: "read_only",
-      reason: "\u5F53\u524D\u611F\u77E5\u5230\u672C\u5BB6\u989D\u5EA6\u538B\u529B\u8F83\u9AD8\uFF0C\u6309 Auto \u7B56\u7565\u5206\u6D41\u7ED9\u5927\u80A5\u9C7C\u6267\u884C\u53EA\u8BFB\u5206\u6790\u3002"
+      reason: "\u5F53\u524D\u611F\u77E5\u5230\u672C\u5BB6\u989D\u5EA6\u538B\u529B\u8F83\u9AD8\uFF0C\u6309 Auto \u7B56\u7565\u79EF\u6781\u5206\u6D41\u7ED9\u5927\u80A5\u9C7C\u6267\u884C\u53EA\u8BFB\u5206\u6790\u3002"
     };
   }
-  if (taskKind === "batch_research" && batchSize >= 4) {
+  if (canUseFatFish && (taskKind === "batch_research" || taskKind === "read_analyze") && batchSize >= 2) {
     return {
       target: "fat_fish",
-      workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u5E76\u884C\u6247\u51FA)",
+      workerLabel: "\u5927\u80A5\u9C7C (DeepSeek \u5E76\u53D1\u6247\u51FA)",
       recommendedTool: "delegate_deepseek_batch",
       permissionMode: "read_only",
-      reason: `\u5927\u6279\u91CF\u5E76\u884C\u6247\u51FA\u4EFB\u52A1\uFF08${batchSize} \u9879\uFF09\u9002\u5408\u4EA4\u7ED9\u5927\u80A5\u9C7C\u5E76\u53D1\u8C03\u7814\u5E76\u6C47\u603B\u5EFA\u8BAE\uFF0C\u4FDD\u62A4\u672C\u5BB6\u989D\u5EA6\u3002`
+      reason: `\u68C0\u6D4B\u5230 ${batchSize} \u9879\u5E76\u884C\u53EA\u8BFB\u5206\u6790\u4E14\u5DF2\u914D\u7F6E\u5916\u90E8 BYOK \u901A\u9053\uFF0C\u6309 Auto \u79EF\u6781\u5206\u6D41\u7B56\u7565\u4EA4\u7531\u5927\u80A5\u9C7C\u5E76\u53D1\u5904\u7406\uFF0C\u4FDD\u62A4\u672C\u5BB6\u65D7\u8230\u989D\u5EA6\u3002`
     };
   }
   return {
@@ -21953,7 +22020,7 @@ function recommendRoute({
     geminiTier: geminiTier.id,
     recommendedTool: `invoke_subagent(TypeName="research", Model="${geminiTier.invokeModel}")`,
     permissionMode: "read_only",
-    reason: `\u65E5\u5E38\u8F7B\u91CF\u4E0E\u5E38\u89C4\u53EA\u8BFB\u8C03\u7814\u6309\u914D\u7F6E\u4F18\u5148\u7531\u672C\u5BB6\u5C0F\u57FA\u7C73\u5976\uFF08${geminiTier.label}\uFF09\u5904\u7406\uFF0C\u539F\u751F\u5DE5\u5177\u8054\u52A8\u6700\u4F73\u3002`
+    reason: `\u5355\u8DEF\u8F7B\u91CF\u4E0E\u5E38\u89C4\u53EA\u8BFB\u8C03\u7814\u4F18\u5148\u7531\u672C\u5BB6\u5C0F\u57FA\u7C73\u5976\uFF08${geminiTier.label}\uFF09\u5904\u7406\uFF0C\u539F\u751F\u5DE5\u5177\u8054\u52A8\u6700\u4F73\u3002`
   };
 }
 
@@ -22968,7 +23035,7 @@ function formatTaskResultText(res, title) {
 }
 var server = new McpServer({
   name: "gemini-empire",
-  version: "1.0.3"
+  version: "1.0.4"
 });
 server.registerResource(
   "gemini-empire-dashboard",
@@ -23036,7 +23103,14 @@ server.registerTool(
     title: "\u83B7\u53D6\u591A\u667A\u80FD\u4F53\u8DEF\u7531\u72B6\u6001\u4E0E\u5EFA\u8BAE",
     description: "\u67E5\u8BE2\u732B\u732B\u5E1D\u56FD\u5F53\u524D\u8DEF\u7531\u6A21\u5F0F\u3001\u7EDF\u8BA1\u6570\u636E\uFF0C\u5E76\u9488\u5BF9\u6307\u5B9A\u4EFB\u52A1\u7C7B\u578B\u7ED9\u51FA\u6700\u4F18\u6D3E\u53D1\u76EE\u6807\u5EFA\u8BAE\uFF08\u5C0F\u57FA\u7C73\u5976 Gemini vs \u5927\u80A5\u9C7C DeepSeek vs \u541B\u4E3B\u540C\u7EA7\u6A21\u578B\uFF09\u3002",
     inputSchema: {
-      taskKind: external_exports.enum(["quick_lookup", "read_analyze", "batch_research", "code_review_or_edit"]).optional().describe("\u5373\u5C06\u6267\u884C\u7684\u4EFB\u52A1\u7C7B\u578B"),
+      taskKind: external_exports.enum([
+        "quick_lookup",
+        "read_analyze",
+        "batch_research",
+        "local_edit_and_test",
+        "modular_dev",
+        "code_review_or_edit"
+      ]).optional().describe("\u5373\u5C06\u6267\u884C\u7684\u4EFB\u52A1\u7C7B\u578B"),
       batchSize: external_exports.number().int().min(1).max(50).optional().describe("\u5B50\u4EFB\u52A1\u6570\u91CF\uFF0C\u9ED8\u8BA4\u4E3A 1"),
       quotaPressure: external_exports.enum(["normal", "high", "exhausted"]).optional().describe("\u5F53\u524D\u611F\u77E5\u5230\u7684\u672C\u5BB6\u989D\u5EA6\u538B\u529B\uFF08normal/high/exhausted\uFF09")
     }
@@ -23044,7 +23118,14 @@ server.registerTool(
   async ({ taskKind = "read_analyze", batchSize = 1, quotaPressure = "normal" } = {}) => {
     const config2 = store.getConfig();
     const stats = store.getStats();
-    const recommendation = recommendRoute({ config: config2, taskKind, batchSize, quotaPressure });
+    const apiResolved = resolveDeepSeekApiConfig(store);
+    const recommendation = recommendRoute({
+      config: config2,
+      taskKind,
+      batchSize,
+      quotaPressure,
+      hasByokConfigured: apiResolved.configured
+    });
     const payload = { config: config2, stats, recommendation };
     const text = [
       `\u{1F9ED} \u8DEF\u7531\u5EFA\u8BAE\uFF1A${recommendation.workerLabel}`,

@@ -30,7 +30,7 @@
 **Gemini Empire（猫猫帝国）** 提供了一套清晰、克制、可视化且可审计的多智能体分级调度工作流：
 
 1. **优先本家 Gemini，保护旗舰额度**：日常轻量检索与常规代码阅读，优先派发 Antigravity 原生子智能体，并支持在控制面板的 **「🐾 本家小基米奶默认模型」** 下拉菜单中自由切换（**Gemini 4 Hydrogen (High)** / **Gemini 4 Hydrogen (XHigh)** / **Gemini 3.5 Flash-Lite** / **同主模型等阶如 Gemini 4 Neon**）。
-2. **按需分流外部 DeepSeek（大肥鱼，即 DeepSeek 外援子智能体）**：在大批量并行扇出调研（≥ 4 项）、或开启省额模式（`eco_deepseek`）时，自动分流至 DeepSeek 执行只读分析。
+2. **按需分流外部 DeepSeek（大肥鱼，即 DeepSeek 外援子智能体）**：在 `auto` 模式下遇到 **≥ 2 路并行只读分析**（且已配置 BYOK 凭证）、或开启省额模式（`eco_deepseek`）、或主号额度承压时，自动分流至 DeepSeek 并发执行只读分析；同时支持 `local_edit_and_test` / `modular_dev` 局部与独立模块开发分流，以及主号额度吃紧时衔接 `agy-handoff` 跨账号工单队列。
 3. **严守权责边界（物理只读沙箱）**：外部大肥鱼子智能体默认严格锁定 **`read_only` 只读模式**，仅负责阅读、推理并呈报结构化修改建议（“奏折”）；**最终审阅与正式代码修改永远交由主智能体或同等级高配模型把关**。
 4. **原生 MCP App 可视化控制台**：零外挂端口，直接在 Antigravity 右侧边栏 / 左侧全局栏打开，内置 6 张透明 Q 版角色动态表情差分（待机 / 速读 / 写奏折 / 督战）、实时模式切换、双阵营战绩占比条与一键中止。
 
@@ -53,8 +53,9 @@ flowchart TD
     U[用户下达任务] --> M["👑 基米奶君主 (主智能体 / Neon)"]
     M --> R{router_get_status 路由判定}
     R -->|"正式修改 / 高风险审阅 (任何模式)"| M
-    R -->|"日常只读 / 1~3 项常规调研 (Auto / Gemini First)"| G["🐾 小基米奶 (Antigravity 原生 flash / flash_lite)"]
-    R -->|"批量扇出 ≥4 项 / Eco 省额模式 / 显式点名"| D["🐋 DS 娘大肥鱼 (DeepSeek · 严格只读)"]
+    R -->|"日常单路只读 / 局部改测 / 独立模块开发"| G["🐾 小基米奶 (Antigravity 原生 research / self + flash)"]
+    R -->|"并行扇出 ≥2 项 (已配 BYOK) / Eco 省额模式 / 额度减压"| D["🐋 DS 娘大肥鱼 (DeepSeek · 严格只读)"]
+    R -->|"重度独立模块 + 额度吃紧"| H["📦 跨号工单 (agy-handoff 副账号接单)"]
     D --> D1["deepseek-api (AGY 内 HTTPS 极速直连 · BYOK)"]
     D --> D2["claude-cli (多轮自主搜库 · 三重只读沙箱)"]
     D --> D3["dsh (DeepSeek Harness CLI 无头模式)"]
