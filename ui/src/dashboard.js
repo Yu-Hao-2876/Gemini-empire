@@ -168,9 +168,12 @@ function renderStatusBadge(status) {
   }
 }
 
-function renderPermissionBadge(perm) {
+function renderPermissionBadge(perm, workerType) {
   if (perm === 'controlled_edit') return '<span class="badge badge-warn">✏️ 受控编辑</span>';
-  if (perm === 'full') return '<span class="badge badge-crown">👑 君主同级</span>';
+  if (perm === 'full') {
+    if (workerType === 'monarch_peer') return '<span class="badge badge-crown">👑 君主读写</span>';
+    return '<span class="badge badge-gemini">🛠️ 读写改测</span>';
+  }
   return '<span class="badge badge-muted">🔒 只读建议</span>';
 }
 
@@ -466,7 +469,7 @@ function render() {
                         </div>
                       </div>
                       <div class="task-right">
-                        ${renderPermissionBadge(t.permissionMode)}
+                        ${renderPermissionBadge(t.permissionMode, t.workerType)}
                         ${renderStatusBadge(t.status)}
                         ${canCancel ? `<button class="btn btn-danger" data-cancel-task="${escapeHtml(t.id)}">中止</button>` : ''}
                       </div>
