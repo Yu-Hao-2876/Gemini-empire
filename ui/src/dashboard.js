@@ -493,7 +493,7 @@ function render() {
     <div class="card">
       <div class="metrics-grid">
         <div class="metric-box">
-          <div class="metric-label">${activeScope === 'workspace' ? '当前项目派发' : activeScope === 'session' ? '当前对话派发' : '全部派发任务'}</div>
+          <div class="metric-label">${activeScope === 'workspace' ? (scopeInfo.workspaceFallbackToAll ? '全部派发任务' : '当前项目派发') : activeScope === 'session' ? '当前对话派发' : '全部派发任务'}</div>
           <div class="metric-value">${stats.total}</div>
         </div>
         <div class="metric-box">
@@ -575,8 +575,8 @@ function render() {
       <!-- Scope Switcher -->
       <div class="scope-bar">
         <div class="scope-pills">
-          <button class="scope-pill ${activeScope === 'workspace' ? 'active' : ''}" data-scope="workspace" title="${escapeHtml(scopeInfo.workspacePath || '当前项目')}">
-            📁 当前项目${scopeInfo.workspaceName ? ` (${escapeHtml(scopeInfo.workspaceName)})` : ''}
+          <button class="scope-pill ${activeScope === 'workspace' ? 'active' : ''}" data-scope="workspace" title="${escapeHtml(scopeInfo.workspacePath || '尚未绑定具体项目，触发带 cwd 的任务后会自动识别；当前暂显全部')}">
+            📁 当前项目${scopeInfo.workspaceName ? ` (${escapeHtml(scopeInfo.workspaceName)})` : scopeInfo.workspaceFallbackToAll ? ' (待识别·暂显全部)' : ''}
           </button>
           <button class="scope-pill ${activeScope === 'session' ? 'active' : ''}" data-scope="session" title="仅显示当前对话会话的分发记录">
             💬 当前对话
@@ -584,6 +584,19 @@ function render() {
           <button class="scope-pill ${activeScope === 'all' ? 'active' : ''}" data-scope="all" title="查看所有项目历史记录">
             🌐 全部 (${globalTotal})
           </button>
+          ${
+            Array.isArray(scopeInfo.workspaces) && scopeInfo.workspaces.length > 0
+              ? `<select class="scope-ws-select" id="scope-workspace-select" data-no-dirty="true" title="快速切换已记录的项目">
+                  <option value="" ${!selectedWorkspaceKey ? 'selected' : ''}>自动跟随${scopeInfo.activeWorkspaceName ? ` (${escapeHtml(scopeInfo.activeWorkspaceName)})` : ''}</option>
+                  ${scopeInfo.workspaces
+                    .map(
+                      (w) =>
+                        `<option value="${escapeHtml(w.workspaceKey)}" ${selectedWorkspaceKey === w.workspaceKey ? 'selected' : ''}>📁 ${escapeHtml(w.workspaceName)} (${w.count})</option>`
+                    )
+                    .join('')}
+                </select>`
+              : ''
+          }
         </div>
         <div class="scope-meta">
           <span>保留 ${cfg.ledgerRetentionDays || 7} 天 / 上限 ${cfg.maxLedgerEntries || 100} 条</span>
@@ -629,7 +642,7 @@ function render() {
                             <span>·</span>
                             <span>${formatTime(t.createdAt)}</span>
                             ${t.durationMs ? `<span>· ${formatDuration(t.durationMs)}</span>` : ''}
-                            ${activeScope === 'all' && t.workspaceName ? `<span class="badge badge-muted">📁 ${escapeHtml(t.workspaceName)}</span>` : ''}
+                            ${(activeScope === 'all' || scopeInfo.workspaceFallbackToAll) && t.workspaceName ? `<span class="badge badge-muted">📁 ${escapeHtml(t.workspaceName)}</span>` : ''}
                             ${t.batchId ? `<span class="badge badge-muted">批次 ${escapeHtml(t.batchId)}</span>` : ''}
                           </div>
                         </div>
@@ -835,6 +848,7 @@ function bindEvents() {
   });
 
   document.querySelectorAll('input, select, textarea').forEach((el) => {
+    if (el.getAttribute('data-no-dirty') === 'true') return;
     el.addEventListener('input', () => {
       isFormDirty = true;
     });
@@ -871,6 +885,13 @@ function bindEvents() {
       expandedTaskIds.clear();
       await refreshState(false);
     });
+  });
+
+  document.getElementById('scope-workspace-select')?.addEventListener('change', async (e) => {
+    selectedWorkspaceKey = e.target.value || '';
+    selectedScope = 'workspace';
+    expandedTaskIds.clear();
+    await refreshState(false);
   });
 
   document.querySelectorAll('[data-filter]').forEach((btn) => {

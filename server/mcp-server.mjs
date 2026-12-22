@@ -24230,13 +24230,37 @@ var store = new Store();
 var runner = new TaskRunner(store);
 var cachedHealth = null;
 var cachedChannelsHealth = { deepseek: null, astra: null, claude: null };
-var activeWorkspace = normalizeWorkspacePath(process.cwd());
+var EMPTY_WORKSPACE = { workspacePath: "", workspaceKey: "", workspaceName: "" };
+var PLUGIN_ROOT_KEY = normalizeWorkspacePath(PLUGIN_ROOT).workspaceKey;
+function resolveInitialWorkspace() {
+  const cwdWs = normalizeWorkspacePath(process.cwd());
+  if (cwdWs.workspaceKey && cwdWs.workspaceKey !== PLUGIN_ROOT_KEY) {
+    return cwdWs;
+  }
+  const knownWorkspaces = store.listWorkspaces();
+  if (knownWorkspaces.length > 0) {
+    const latest = [...knownWorkspaces].sort(
+      (a, b) => Date.parse(b.latestAt || "") - Date.parse(a.latestAt || "")
+    )[0];
+    if (latest?.workspaceKey) {
+      return {
+        workspacePath: latest.workspacePath || "",
+        workspaceKey: latest.workspaceKey,
+        workspaceName: latest.workspaceName || ""
+      };
+    }
+  }
+  return { ...EMPTY_WORKSPACE };
+}
+var activeWorkspace = resolveInitialWorkspace();
 var activeSessionId = SERVER_SESSION_ID;
 function touchScopeContext({ cwd, workspacePath, sessionId } = {}) {
   const candidateWs = workspacePath || cwd;
   if (candidateWs && String(candidateWs).trim()) {
     const ws = normalizeWorkspacePath(candidateWs);
-    if (ws.workspaceKey) activeWorkspace = ws;
+    if (ws.workspaceKey && ws.workspaceKey !== PLUGIN_ROOT_KEY) {
+      activeWorkspace = ws;
+    }
   }
   if (sessionId && String(sessionId).trim()) {
     activeSessionId = String(sessionId).trim();
@@ -24252,21 +24276,40 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
   const config2 = store.getConfig();
   const activeTaskIds = runner.getActiveTaskIds();
   const cacheSummary = store.pruneCache({ activeTaskIds });
-  const effectiveScope = ["workspace", "session", "all"].includes(scope) ? scope : config2.defaultStreamScope || "workspace";
-  const effectiveWorkspaceKey = workspaceKey || activeWorkspace.workspaceKey;
+  const workspaces = store.listWorkspaces();
+  const requestedScope = ["workspace", "session", "all"].includes(scope) ? scope : config2.defaultStreamScope || "workspace";
+  let selectedWsObj = activeWorkspace;
+  if (workspaceKey) {
+    const matched = workspaces.find((w) => w.workspaceKey === workspaceKey);
+    if (matched) {
+      selectedWsObj = {
+        workspacePath: matched.workspacePath,
+        workspaceKey: matched.workspaceKey,
+        workspaceName: matched.workspaceName
+      };
+    } else {
+      selectedWsObj = {
+        workspacePath: activeWorkspace.workspaceKey === workspaceKey ? activeWorkspace.workspacePath : "",
+        workspaceKey,
+        workspaceName: activeWorkspace.workspaceKey === workspaceKey ? activeWorkspace.workspaceName : workspaceKey
+      };
+    }
+  }
+  const effectiveWorkspaceKey = selectedWsObj.workspaceKey || "";
+  const workspaceFallbackToAll = requestedScope === "workspace" && !effectiveWorkspaceKey;
+  const queryScope = workspaceFallbackToAll ? "all" : requestedScope;
   const stats = store.getStats({
-    scope: effectiveScope,
+    scope: queryScope,
     workspaceKey: effectiveWorkspaceKey,
     sessionId: activeSessionId
   });
   const globalStats = store.getStats({ scope: "all" });
   const tasks = store.listTasks({
     limit,
-    scope: effectiveScope,
+    scope: queryScope,
     workspaceKey: effectiveWorkspaceKey,
     sessionId: activeSessionId
   });
-  const workspaces = store.listWorkspaces();
   const apiResolved = resolveDeepSeekApiConfig(store);
   const secretsSummary = store.getSafeSecretsSummary();
   const latestTaskSig = tasks[0] ? `${tasks[0].id}:${tasks[0].status}:${tasks[0].updatedAt}` : "empty";
@@ -24288,8 +24331,10 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     config2.defaultStreamScope || "workspace",
     config2.ledgerRetentionDays || 7,
     config2.maxLedgerEntries || 100,
-    effectiveScope,
+    requestedScope,
+    queryScope,
     effectiveWorkspaceKey,
+    workspaces.length,
     activeSessionId,
     stats.total,
     stats.running,
@@ -24311,10 +24356,14 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     geminiTiers: Object.values(GEMINI_SUBAGENT_TIERS),
     claudeModels: ALLOWED_AGY_CLAUDE_MODELS,
     scopeInfo: {
-      scope: effectiveScope,
+      scope: requestedScope,
+      queryScope,
+      workspaceFallbackToAll,
       workspaceKey: effectiveWorkspaceKey,
-      workspacePath: activeWorkspace.workspacePath,
-      workspaceName: activeWorkspace.workspaceName,
+      workspacePath: selectedWsObj.workspacePath,
+      workspaceName: selectedWsObj.workspaceName,
+      activeWorkspaceKey: activeWorkspace.workspaceKey,
+      activeWorkspaceName: activeWorkspace.workspaceName,
       sessionId: activeSessionId,
       workspaces
     },

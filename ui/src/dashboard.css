@@ -649,6 +649,23 @@ html, body {
   flex-wrap: wrap;
 }
 
+.scope-ws-select {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  max-width: 190px;
+  cursor: pointer;
+}
+
+.scope-ws-select:focus {
+  outline: none;
+  border-color: var(--accent-crown);
+}
+
 .filter-tabs {
   display: flex;
   gap: 5px;
