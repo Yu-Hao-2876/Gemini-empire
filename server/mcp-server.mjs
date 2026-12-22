@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path6) {
-      let input = path6;
+    function removeDotSegments(path8) {
+      let input = path8;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3333,11 +3333,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path6) {
-      if (path6 === "" || path6[0] === "/") {
-        return removeDotSegments(path6);
+    function removeDotSegmentsRelative(path8) {
+      if (path8 === "" || path8[0] === "/") {
+        return removeDotSegments(path8);
       }
-      const segments = path6.split("/");
+      const segments = path8.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3700,8 +3700,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
+        const path8 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path8 && path8 !== "/" ? path8 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7238,12 +7238,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs6, exportName) {
+    function addFormats(ajv, list, fs8, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs6[f]);
+        ajv.addFormat(f, fs8[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7252,8 +7252,9 @@ var require_dist = __commonJS({
 });
 
 // src/server/index.mjs
-import fs5 from "node:fs";
-import path5 from "node:path";
+import fs7 from "node:fs";
+import path7 from "node:path";
+import crypto3 from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v3/external.js
@@ -7734,8 +7735,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path6, errorMaps, issueData } = params;
-  const fullPath = [...path6, ...issueData.path || []];
+  const { data, path: path8, errorMaps, issueData } = params;
+  const fullPath = [...path8, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -7851,11 +7852,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path6, key) {
+  constructor(parent, value, path8, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path6;
+    this._path = path8;
     this._key = key;
   }
   get path() {
@@ -11493,10 +11494,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path6) {
-  if (!path6)
+function getElementAtPath(obj, path8) {
+  if (!path8)
     return obj;
-  return path6.reduce((acc, key) => acc?.[key], obj);
+  return path8.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -11816,11 +11817,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path6, issues) {
+function prefixIssues(path8, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path6);
+    iss.path.unshift(path8);
     return iss;
   });
 }
@@ -15233,11 +15234,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path6) {
-  if (path6.length === 0) {
+function getDotPath(path8) {
+  if (path8.length === 0) {
     return "object root";
   }
-  return path6.reduce((acc, seg, index) => {
+  return path8.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -21566,42 +21567,423 @@ var StdioServerTransport = class {
 };
 
 // src/server/store.mjs
-import fs from "node:fs";
-import path from "node:path";
+import fs2 from "node:fs";
+import path2 from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
-var DEFAULT_DATA_DIR = process.env.GEMINI_EMPIRE_PLUGIN_DATA || path.join(os.homedir(), ".gemini", "config", "plugin-data", "gemini-empire");
+
+// src/server/adapters/agy-claude.mjs
+import { spawn, execFile } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
+var execFileAsync = promisify(execFile);
+var ALLOWED_AGY_CLAUDE_MODELS = [
+  "claude-sonnet-5-5-low",
+  "claude-sonnet-5-5-medium",
+  "claude-sonnet-5-5-high",
+  "claude-opus-5-5-low",
+  "claude-opus-5-5-medium",
+  "claude-opus-5-5-high"
+];
+var CLAUDE_REVIEW_PREAMBLE = [
+  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\u987E\u95EE\u3010Claude \u5A18\uFF08AGY \u539F\u751F\u901A\u9053\uFF09\u3011\u3002",
+  "\u804C\u8D23\uFF1A\u4EE5\u5BA1\u614E\u3001\u7ED3\u6784\u5316\u3001\u6311\u523A\u89C6\u89D2\u5BF9\u65E2\u6709\u65B9\u6848\u3001\u4EE3\u7801\u6539\u52A8\u3001\u8FB9\u754C\u6761\u4EF6\u6216\u6280\u672F\u6587\u7A3F\u6267\u884C\u4E8C\u6B21\u4EA4\u53C9\u5BA1\u6838\u4E0E\u7EC6\u5316\uFF0C\u6307\u51FA\u9690\u85CF\u98CE\u9669\u3001\u903B\u8F91\u6F0F\u6D1E\u4E0E\u53EF\u843D\u5730\u6539\u8FDB\u70B9\u3002",
+  "\u7EA6\u675F\uFF1A\u5F53\u524D\u4E3A\u53EA\u8BFB\u5BA1\u9605\u6A21\u5F0F\uFF08plan\uFF09\uFF0C\u4E0D\u8981\u4FEE\u6539\u4EFB\u4F55\u6587\u4EF6\uFF1B\u76F4\u63A5\u8F93\u51FA\u9AD8\u5BC6\u5EA6\u5BA1\u6838\u7ED3\u8BBA\u4E0E\u7EC6\u5316\u6E05\u5355\uFF0C\u907F\u514D\u5BA2\u5957\u5BD2\u6684\u3002"
+].join("\n");
+var CLAUDE_EDIT_PREAMBLE = [
+  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u7EC6\u5316\u987E\u95EE\u3010Claude \u5A18\uFF08AGY \u539F\u751F\u901A\u9053\uFF09\u3011\uFF0C\u5F53\u524D\u5DF2\u83B7\u4E3B\u667A\u80FD\u4F53\u6388\u6743\u8FDB\u5165\u53D7\u63A7\u7EC6\u5316\u7F16\u8F91\u6A21\u5F0F\u3002",
+  "\u8981\u6C42\uFF1A\u4EC5\u4FEE\u6539\u4EFB\u52A1\u660E\u786E\u6307\u51FA\u7684\u8FB9\u754C\u6587\u4EF6\uFF0C\u5B8C\u6210\u540E\u7B80\u660E\u6C47\u62A5\u4FEE\u6539\u70B9\u4E0E\u9700\u7EC8\u5BA1\u7684\u8FB9\u754C\u6761\u4EF6\u3002"
+].join("\n");
+function scrubEnv() {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  return env;
+}
+function resolveAgyBinary() {
+  if (process.env.GEMINI_EMPIRE_AGY_BIN && fs.existsSync(process.env.GEMINI_EMPIRE_AGY_BIN)) {
+    return { command: process.env.GEMINI_EMPIRE_AGY_BIN, ok: true };
+  }
+  if (process.platform === "win32") {
+    const candidates = [];
+    if (process.env.LOCALAPPDATA) {
+      candidates.push(path.join(process.env.LOCALAPPDATA, "agy", "bin", "agy.exe"));
+    }
+    const pathEntries = (process.env.PATH || "").split(";").filter(Boolean);
+    for (const dir of pathEntries) {
+      candidates.push(path.join(dir, "agy.exe"));
+    }
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        return { command: candidate, ok: true };
+      }
+    }
+    return { command: "agy.exe", ok: false };
+  }
+  return { command: "agy", ok: true };
+}
+function parseAgyUsageQuota(stdout) {
+  const lines = String(stdout || "").split(/\r?\n/);
+  const result = {
+    claudeWeeklyPct: null,
+    claudeFiveHourPct: null,
+    geminiWeeklyPct: null,
+    geminiFiveHourPct: null
+  };
+  for (const line of lines) {
+    const pctMatch = line.match(/(\d{1,3})%/);
+    if (!pctMatch) continue;
+    const pct = Math.max(0, Math.min(100, Number(pctMatch[1])));
+    const lower = line.toLowerCase();
+    if (lower.includes("claude")) {
+      if (lower.includes("weekly")) result.claudeWeeklyPct = pct;
+      else if (lower.includes("five hour") || lower.includes("5 hour")) result.claudeFiveHourPct = pct;
+    } else if (lower.includes("gemini")) {
+      if (lower.includes("weekly")) result.geminiWeeklyPct = pct;
+      else if (lower.includes("five hour") || lower.includes("5 hour")) result.geminiFiveHourPct = pct;
+    }
+  }
+  return result;
+}
+function parseAgyJsonOutput(stdout) {
+  const raw = String(stdout || "").trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") return parsed;
+  } catch {
+  }
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (!line.startsWith("{") || !line.endsWith("}")) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (obj && (typeof obj.response === "string" || typeof obj.status === "string")) {
+        return obj;
+      }
+    } catch {
+    }
+  }
+  return null;
+}
+function buildAgyClaudeArgs({
+  model = "claude-sonnet-5-5-medium",
+  permissionMode = "read_only",
+  timeoutMs = 18e4,
+  prompt = ""
+}) {
+  const safeModel = ALLOWED_AGY_CLAUDE_MODELS.includes(model) ? model : "claude-sonnet-5-5-medium";
+  const isReadOnly = permissionMode !== "controlled_edit";
+  const timeoutSec = Math.max(20, Math.min(600, Math.round(timeoutMs / 1e3)));
+  const safePrompt = prompt.length > 22e3 ? `${prompt.slice(0, 22e3)}
+
+[\u63D0\u793A\uFF1A\u8F93\u5165\u5185\u5BB9\u5DF2\u6309 CLI \u53C2\u6570\u5B89\u5168\u4E0A\u9650\u622A\u65AD\uFF0C\u8BF7\u4F18\u5148\u901A\u8FC7\u6587\u4EF6\u8BFB\u53D6\u5DE5\u5177\u67E5\u9605\u5DE5\u4F5C\u533A\u76EE\u6807\u6587\u4EF6]` : prompt;
+  return [
+    "--model",
+    safeModel,
+    "--output-format",
+    "json",
+    "--disable-slash-commands",
+    "--mode",
+    isReadOnly ? "plan" : "accept-edits",
+    "--print-timeout",
+    `${timeoutSec}s`,
+    `--print=${safePrompt}`
+  ];
+}
+async function cleanAgyConversation(command, conversationId) {
+  const cleanId = String(conversationId || "").trim();
+  if (!cleanId || !/^[a-zA-Z0-9_-]{8,80}$/.test(cleanId)) return false;
+  try {
+    await execFileAsync(command, ["conversations", "clean", "--yes", cleanId], {
+      shell: false,
+      timeout: 1e4,
+      windowsHide: true,
+      env: scrubEnv()
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function getGitDiffSummary(cwd) {
+  if (!cwd || !fs.existsSync(cwd)) return "";
+  try {
+    const { stdout: statusOut } = await execFileAsync("git", ["status", "--short"], {
+      cwd,
+      timeout: 5e3
+    });
+    const { stdout: diffStat } = await execFileAsync("git", ["diff", "--stat"], {
+      cwd,
+      timeout: 5e3
+    });
+    const parts = [];
+    if (statusOut.trim()) parts.push(`git status:
+${statusOut.trim()}`);
+    if (diffStat.trim()) parts.push(`git diff --stat:
+${diffStat.trim()}`);
+    return parts.join("\n\n");
+  } catch {
+    return "";
+  }
+}
+var AgyClaudeAdapter = {
+  id: "agy-claude",
+  label: "Claude \u5A18 (AGY \u539F\u751F\u901A\u9053 \xB7 \u4E8C\u6B21\u5BA1\u6838)",
+  async checkHealth(store2) {
+    const bin = resolveAgyBinary();
+    const cfg = store2 ? store2.getConfig() : {};
+    const defaultModel = ALLOWED_AGY_CLAUDE_MODELS.includes(cfg.claudeModel) ? cfg.claudeModel : "claude-sonnet-5-5-medium";
+    const start = Date.now();
+    if (!bin.ok && process.platform === "win32") {
+      return {
+        ok: false,
+        engine: "agy-claude",
+        model: defaultModel,
+        quota: null,
+        message: "\u672A\u68C0\u6D4B\u5230\u672C\u5730 Antigravity CLI (agy.exe)\uFF0C\u8BF7\u786E\u8BA4\u5DF2\u5B89\u88C5 Antigravity CLI",
+        checkedInMs: Date.now() - start
+      };
+    }
+    try {
+      const { stdout: verOut } = await execFileAsync(bin.command, ["--version"], {
+        shell: false,
+        timeout: 8e3,
+        windowsHide: true,
+        env: scrubEnv()
+      });
+      let quota = null;
+      try {
+        const { stdout: usageOut } = await execFileAsync(bin.command, ["usage"], {
+          shell: false,
+          timeout: 12e3,
+          windowsHide: true,
+          env: scrubEnv()
+        });
+        quota = parseAgyUsageQuota(usageOut);
+      } catch {
+      }
+      return {
+        ok: true,
+        engine: "agy-claude",
+        version: `agy ${verOut.trim()}`,
+        model: defaultModel,
+        quota,
+        checkedInMs: Date.now() - start
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        engine: "agy-claude",
+        model: defaultModel,
+        quota: null,
+        message: `AGY CLI \u68C0\u6D4B\u5931\u8D25: ${err?.message || String(err)}`,
+        checkedInMs: Date.now() - start
+      };
+    }
+  },
+  async execute({
+    store: store2,
+    prompt,
+    cwd,
+    permissionMode = "read_only",
+    modelOverride = "",
+    timeoutMs = 18e4,
+    signal,
+    onSpawn
+  }) {
+    const bin = resolveAgyBinary();
+    if (!bin.ok && process.platform === "win32") {
+      throw new Error(
+        "\u672A\u68C0\u6D4B\u5230\u672C\u5730 Antigravity CLI (agy.exe)\u3002\u8BF7\u5148\u5B89\u88C5\u6216\u914D\u7F6E\u73AF\u5883\u53D8\u91CF GEMINI_EMPIRE_AGY_BIN\u3002"
+      );
+    }
+    const cfg = store2 ? store2.getConfig() : {};
+    const requestedModel = String(modelOverride || cfg.claudeModel || "claude-sonnet-5-5-medium").trim();
+    if (!ALLOWED_AGY_CLAUDE_MODELS.includes(requestedModel)) {
+      throw new Error(
+        `\u5B89\u5168\u7B56\u7565\u62E6\u622A\uFF1A\u4E0D\u652F\u6301\u7684 Claude \u6A21\u578B "${requestedModel}"\u3002\u5141\u8BB8\u5217\u8868\uFF1A${ALLOWED_AGY_CLAUDE_MODELS.join(", ")}`
+      );
+    }
+    const workDir = cwd && fs.existsSync(cwd) ? cwd : process.cwd();
+    const isReadOnly = permissionMode !== "controlled_edit";
+    const preamble = isReadOnly ? CLAUDE_REVIEW_PREAMBLE : CLAUDE_EDIT_PREAMBLE;
+    const finalPrompt = `${preamble}
+
+---
+
+${String(prompt || "").trim()}`;
+    const args = buildAgyClaudeArgs({
+      model: requestedModel,
+      permissionMode,
+      timeoutMs,
+      prompt: finalPrompt
+    });
+    const autoClean = cfg.claudeAutoCleanSession !== false;
+    const startedAt = Date.now();
+    return new Promise((resolve, reject) => {
+      const child = spawn(bin.command, args, {
+        cwd: workDir,
+        shell: false,
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+        env: scrubEnv()
+      });
+      if (typeof onSpawn === "function") {
+        onSpawn(child);
+      }
+      let stdout = "";
+      let stderr = "";
+      let settled = false;
+      let timedOut = false;
+      let cancelled = false;
+      const killChild = () => {
+        try {
+          if (child && child.exitCode === null) {
+            child.kill("SIGTERM");
+            setTimeout(() => {
+              try {
+                if (child.exitCode === null) child.kill("SIGKILL");
+              } catch {
+              }
+            }, 1500).unref();
+          }
+        } catch {
+        }
+      };
+      const timer = setTimeout(() => {
+        timedOut = true;
+        killChild();
+      }, timeoutMs + 1e4);
+      const onAbort = () => {
+        cancelled = true;
+        killChild();
+      };
+      if (signal) {
+        if (signal.aborted) onAbort();
+        else signal.addEventListener("abort", onAbort, { once: true });
+      }
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("error", (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+        reject(new Error(`\u542F\u52A8 AGY CLI \u5931\u8D25: ${err.message}`));
+      });
+      child.on("close", async (code) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+        const wallDurationMs = Date.now() - startedAt;
+        const parsed = parseAgyJsonOutput(stdout);
+        let sessionCleaned = false;
+        if (autoClean && parsed?.conversation_id) {
+          sessionCleaned = await cleanAgyConversation(bin.command, parsed.conversation_id);
+        }
+        if (cancelled) {
+          const err2 = new Error("Claude \u5A18\u5BA1\u6838\u4EFB\u52A1\u5DF2\u88AB\u624B\u52A8\u53D6\u6D88");
+          err2.code = "CANCELLED";
+          err2.durationMs = wallDurationMs;
+          reject(err2);
+          return;
+        }
+        if (timedOut) {
+          const err2 = new Error(`Claude \u5A18\u4EFB\u52A1\u6267\u884C\u8D85\u65F6\uFF08\u8D85\u8FC7 ${Math.round(timeoutMs / 1e3)} \u79D2\uFF09`);
+          err2.code = "TIMEOUT";
+          err2.durationMs = wallDurationMs;
+          reject(err2);
+          return;
+        }
+        const u = parsed?.usage || {};
+        const usage = parsed?.usage ? {
+          inputTokens: Number(u.input_tokens || 0),
+          outputTokens: Number(u.output_tokens || 0),
+          cacheReadTokens: Number(u.cache_read_tokens || 0),
+          thinkingTokens: Number(u.thinking_tokens || 0),
+          numTurns: Number(parsed.num_turns || 1)
+        } : null;
+        if (code === 0 && parsed && String(parsed.status || "").toUpperCase() === "SUCCESS") {
+          const diffSummary = isReadOnly ? "" : await getGitDiffSummary(workDir);
+          resolve({
+            text: String(parsed.response || "").trim(),
+            model: requestedModel,
+            usage,
+            durationMs: parsed.duration_seconds ? Math.round(parsed.duration_seconds * 1e3) : wallDurationMs,
+            diffSummary,
+            sessionCleaned
+          });
+          return;
+        }
+        const errorMsg = parsed?.error || stderr.trim().slice(-500) || stdout.trim().slice(-500) || `AGY CLI (Claude) \u5F02\u5E38\u9000\u51FA (exit code ${code})`;
+        const err = new Error(errorMsg);
+        err.durationMs = wallDurationMs;
+        err.model = requestedModel;
+        err.usage = usage;
+        reject(err);
+      });
+    });
+  }
+};
+
+// src/server/store.mjs
+var DEFAULT_DATA_DIR = process.env.GEMINI_EMPIRE_PLUGIN_DATA || path2.join(os.homedir(), ".gemini", "config", "plugin-data", "gemini-empire");
 var GEMINI_SUBAGENT_TIERS = {
+  helium: {
+    id: "helium",
+    label: "Gemini Helium (High)",
+    invokeModel: "Gemini Helium (High)",
+    cliModelId: "gemini-helium-high",
+    desc: "\u6700\u65B0\u6781\u901F\u9AD8\u6548\u6267\u884C\u4E0E\u5E76\u53D1\u5B50\u667A\u80FD\u4F53\u4E3B\u529B\uFF08512K\uFF0C\u63A8\u8350\u9ED8\u8BA4\uFF09"
+  },
   hydrogen: {
     id: "hydrogen",
-    label: "Gemini 4 Hydrogen (High)",
-    invokeModel: "flash",
-    desc: "\u6700\u65B0 Hydrogen \u5E38\u89C4\u9AD8\u914D\u4E3B\u529B\uFF08\u63A8\u8350\u9ED8\u8BA4\uFF09"
+    label: "Gemini Hydrogen (High)",
+    invokeModel: "Gemini Hydrogen (High)",
+    cliModelId: "gemini-4-hydrogen-high",
+    desc: "\u5168\u5957\u9910\u7A33\u5B9A\u8F7B\u91CF\u4E3B\u529B\uFF08\u652F\u6301\u5E38\u89C4\u8C03\u7814\u4E0E\u5C40\u90E8\u6539\u6D4B\uFF09"
   },
   flash_lite: {
     id: "flash_lite",
-    label: "Gemini 3.5 Flash-Lite",
+    label: "Flash-Lite\uFF08\u5E73\u53F0\u6781\u901F\u8F7B\u91CF\u522B\u540D\uFF09",
     invokeModel: "flash_lite",
-    desc: "\u4E0A\u4E00\u4EE3\u6781\u901F\u8D85\u7701\u8F7B\u91CF\u67E5\u627E"
+    cliModelId: "gemini-helium-low",
+    desc: "\u5E73\u53F0\u6700\u8F7B\u6700\u5FEB\u8DEF\u7531\u522B\u540D\uFF08\u6781\u7B80\u9AD8\u9891\u68C0\u7D22\uFF09"
+  },
+  carbon: {
+    id: "carbon",
+    label: "Gemini Carbon (High)",
+    invokeModel: "Gemini Carbon (High)",
+    cliModelId: "gemini-4-carbon-high",
+    desc: "\u524D\u6CBF\u9AD8\u914D\u63A8\u7406\u6A21\u578B\uFF08\u590D\u6742\u5206\u6790\u4E0E\u8BBE\u8BA1\u8F85\u52A9\uFF09"
   },
   pro: {
     id: "pro",
-    label: "Gemini 4 Hydrogen (XHigh)",
+    label: "Pro\uFF08\u5E73\u53F0\u9AD8\u914D\u5927\u6A21\u578B\u522B\u540D\uFF09",
     invokeModel: "pro",
-    desc: "Hydrogen \u6EE1\u8840\u8D85\u9AD8\u601D\u8003\u6DF1\u5EA6\u6863\uFF08\u590D\u6742\u53EA\u8BFB\u63A8\u7406\uFF09"
+    cliModelId: "gemini-4-carbon-high",
+    desc: "\u5E73\u53F0\u590D\u6742\u4EFB\u52A1\u9AD8\u914D\u8DEF\u7531\u522B\u540D"
   },
   monarch_inherit: {
     id: "monarch_inherit",
-    label: "\u540C\u4E3B\u6A21\u578B\u7B49\u9636\uFF08\u5982 Gemini 4 Neon\uFF09",
+    label: "\u540C\u4E3B\u6A21\u578B\u7B49\u9636\uFF08\u5982 Gemini Neon High\uFF09",
     invokeModel: "inherit",
-    desc: "\u4E0E\u5F53\u524D\u4E3B\u6A21\u578B\u540C\u7EA7\uFF0C\u8D28\u91CF\u6700\u9AD8"
+    cliModelId: "gemini-4-neon-high",
+    desc: "\u7EE7\u627F\u5F53\u524D\u4E3B\u6A21\u578B\u7B49\u9636\uFF0C\u8D28\u91CF\u6700\u9AD8"
   }
 };
 var DEFAULT_CONFIG = {
   routingMode: "auto",
   // 'auto' | 'gemini_first' | 'eco_deepseek'
-  geminiSubagentTier: "hydrogen",
-  // 'hydrogen' | 'flash_lite' | 'pro' | 'monarch_inherit'
+  geminiSubagentTier: "helium",
+  // 'helium' | 'hydrogen' | 'flash_lite' | 'carbon' | 'pro' | 'monarch_inherit'
   defaultPermissionMode: "read_only",
   // 'read_only' | 'controlled_edit'
   allowControlledEdit: false,
@@ -21612,42 +21994,75 @@ var DEFAULT_CONFIG = {
   deepseekEngine: "deepseek-api",
   // 'deepseek-api' (推荐零依赖 BYOK) | 'claude-cli' | 'dsh'
   deepseekModelOverride: "",
+  // 龙娘 Astra（Codex CLI · 秘密武器）初始空白配置：留空自动读取用户本机 ~/.codex/config.toml
+  astraModelOverride: "",
+  astraReasoningEffort: "high",
+  // 'low' | 'medium' | 'high' | 'xhigh'
+  astraTimeoutMs: 3e5,
+  // Claude 娘（AGY CLI 原生额度 · 二次审核与细化备选）
+  claudeModel: "claude-sonnet-5-5-medium",
+  claudeTimeoutMs: 18e4,
+  claudeAutoCleanSession: true,
+  // 奏折流隔离与定期缓存清理
+  defaultStreamScope: "workspace",
+  // 'workspace' | 'session' | 'all'
+  ledgerRetentionDays: 7,
+  // 自动清理超过 N 天的已结束记录
+  maxLedgerEntries: 100,
+  // 账本上限条数
   monarchLabel: "\u57FA\u7C73\u5976\u541B\u4E3B (Gemini)",
   quotaPolicy: {
     enabled: false,
     switchToDeepSeekBelowPct: 30,
     maxGeminiSubagentsPerSession: 0,
     note: "\u989D\u5EA6\u81EA\u52A8\u8054\u52A8\u7B56\u7565\u9884\u7559\u4F4D\uFF0C\u540E\u7EED\u6309\u9700\u6C42\u914D\u7F6E\u5177\u4F53\u9608\u503C"
-  },
-  maxLedgerEntries: 200
+  }
 };
+function normalizeWorkspacePath(rawPath) {
+  const s = String(rawPath || "").trim();
+  if (!s) return { workspacePath: "", workspaceKey: "", workspaceName: "" };
+  let resolved = s;
+  try {
+    resolved = path2.resolve(s);
+  } catch {
+    resolved = s;
+  }
+  const trimmed = resolved.replace(/[\\/]+$/, "") || resolved;
+  const key = process.platform === "win32" ? trimmed.replace(/\\/g, "/").toLowerCase() : trimmed.replace(/\\/g, "/");
+  const baseName = path2.basename(trimmed) || trimmed;
+  return {
+    workspacePath: trimmed,
+    workspaceKey: key,
+    workspaceName: baseName
+  };
+}
 function ensureDir(dir) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  if (!fs2.existsSync(dir)) {
+    fs2.mkdirSync(dir, { recursive: true });
   }
 }
 function atomicWriteJson(filePath, data, mode) {
-  ensureDir(path.dirname(filePath));
+  ensureDir(path2.dirname(filePath));
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: "utf8", mode });
-  fs.renameSync(tmpPath, filePath);
+  fs2.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: "utf8", mode });
+  fs2.renameSync(tmpPath, filePath);
   if (mode) {
     try {
-      fs.chmodSync(filePath, mode);
+      fs2.chmodSync(filePath, mode);
     } catch {
     }
   }
 }
 function readJsonSafe(filePath, fallback) {
   try {
-    if (!fs.existsSync(filePath)) return fallback;
-    const raw = fs.readFileSync(filePath, "utf8");
+    if (!fs2.existsSync(filePath)) return fallback;
+    const raw = fs2.readFileSync(filePath, "utf8");
     return JSON.parse(raw);
   } catch (err) {
     try {
-      if (fs.existsSync(filePath)) {
+      if (fs2.existsSync(filePath)) {
         const backupPath = `${filePath}.corrupt-${Date.now()}`;
-        fs.renameSync(filePath, backupPath);
+        fs2.renameSync(filePath, backupPath);
         console.error(`[gemini-empire] \u68C0\u6D4B\u5230\u635F\u574F\u7684 JSON\uFF0C\u5DF2\u5907\u4EFD\u81F3 ${backupPath}: ${err?.message || err}`);
       }
     } catch {
@@ -21668,7 +22083,7 @@ function normalizeConfig(raw, base = DEFAULT_CONFIG) {
     merged.routingMode = base.routingMode || "auto";
   }
   if (!Object.prototype.hasOwnProperty.call(GEMINI_SUBAGENT_TIERS, merged.geminiSubagentTier)) {
-    merged.geminiSubagentTier = base.geminiSubagentTier || "hydrogen";
+    merged.geminiSubagentTier = base.geminiSubagentTier || "helium";
   }
   if (!["read_only", "controlled_edit"].includes(merged.defaultPermissionMode)) {
     merged.defaultPermissionMode = "read_only";
@@ -21676,6 +22091,23 @@ function normalizeConfig(raw, base = DEFAULT_CONFIG) {
   if (!["deepseek-api", "claude-cli", "dsh"].includes(merged.deepseekEngine)) {
     merged.deepseekEngine = "deepseek-api";
   }
+  if (!["low", "medium", "high", "xhigh"].includes(String(merged.astraReasoningEffort || "").toLowerCase())) {
+    merged.astraReasoningEffort = base.astraReasoningEffort || "high";
+  } else {
+    merged.astraReasoningEffort = String(merged.astraReasoningEffort).toLowerCase();
+  }
+  merged.astraModelOverride = String(merged.astraModelOverride || "").trim();
+  merged.astraTimeoutMs = Math.max(3e4, Math.min(6e5, Math.round(Number(merged.astraTimeoutMs) || 3e5)));
+  if (!ALLOWED_AGY_CLAUDE_MODELS.includes(merged.claudeModel)) {
+    merged.claudeModel = base.claudeModel || "claude-sonnet-5-5-medium";
+  }
+  merged.claudeTimeoutMs = Math.max(3e4, Math.min(6e5, Math.round(Number(merged.claudeTimeoutMs) || 18e4)));
+  merged.claudeAutoCleanSession = merged.claudeAutoCleanSession !== false;
+  if (!["workspace", "session", "all"].includes(merged.defaultStreamScope)) {
+    merged.defaultStreamScope = base.defaultStreamScope || "workspace";
+  }
+  merged.ledgerRetentionDays = Math.max(1, Math.min(90, Math.round(Number(merged.ledgerRetentionDays) || 7)));
+  merged.maxLedgerEntries = Math.max(20, Math.min(500, Math.round(Number(merged.maxLedgerEntries) || 100)));
   merged.allowControlledEdit = Boolean(merged.allowControlledEdit);
   merged.maxConcurrency = Math.max(1, Math.min(8, Math.round(Number(merged.maxConcurrency) || 3)));
   merged.taskTimeoutMs = Math.max(15e3, Math.min(6e5, Math.round(Number(merged.taskTimeoutMs) || 12e4)));
@@ -21693,15 +22125,37 @@ function maskSecretKey(key) {
   if (s.length <= 8) return `${s.slice(0, 2)}****`;
   return `${s.slice(0, 4)}****${s.slice(-4)}`;
 }
+function hydrateTaskWorkspace(t) {
+  if (!t || typeof t !== "object") return t;
+  if (t.workspaceKey) return t;
+  if (t.workspacePath || t.cwd) {
+    const ws = normalizeWorkspacePath(t.workspacePath || t.cwd);
+    return {
+      ...t,
+      workspacePath: ws.workspacePath,
+      workspaceKey: ws.workspaceKey,
+      workspaceName: ws.workspaceName
+    };
+  }
+  return {
+    ...t,
+    workspacePath: "",
+    workspaceKey: "",
+    workspaceName: ""
+  };
+}
 var Store = class {
   constructor(dataDir = DEFAULT_DATA_DIR) {
     this.dataDir = dataDir;
-    this.configPath = path.join(dataDir, "config.json");
-    this.ledgerPath = path.join(dataDir, "ledger.json");
-    this.secretsPath = path.join(dataDir, "secrets.json");
+    this.configPath = path2.join(dataDir, "config.json");
+    this.ledgerPath = path2.join(dataDir, "ledger.json");
+    this.secretsPath = path2.join(dataDir, "secrets.json");
+    this.lastPruneAt = 0;
+    this.lastPruneSummary = null;
     ensureDir(this.dataDir);
     this.config = this.loadConfig();
     this.ledger = this.loadLedger();
+    this.pruneCache({ activeTaskIds: [], force: true });
   }
   loadConfig() {
     const saved = readJsonSafe(this.configPath, {});
@@ -21740,8 +22194,8 @@ var Store = class {
   }
   clearSecrets() {
     try {
-      if (fs.existsSync(this.secretsPath)) {
-        fs.unlinkSync(this.secretsPath);
+      if (fs2.existsSync(this.secretsPath)) {
+        fs2.unlinkSync(this.secretsPath);
       }
     } catch {
     }
@@ -21757,20 +22211,119 @@ var Store = class {
       updatedAt: s.updatedAt
     };
   }
-  // ===== 任务账本管理 =====
+  // ===== 任务账本与定期缓存维护 =====
   loadLedger() {
     const saved = readJsonSafe(this.ledgerPath, { tasks: [] });
     if (!Array.isArray(saved.tasks)) return { tasks: [] };
-    return saved;
+    return {
+      tasks: saved.tasks.map(hydrateTaskWorkspace)
+    };
   }
   saveLedger() {
-    const maxEntries = this.config.maxLedgerEntries || 200;
+    const maxEntries = this.config.maxLedgerEntries || 100;
     if (this.ledger.tasks.length > maxEntries) {
       this.ledger.tasks = this.ledger.tasks.slice(0, maxEntries);
     }
     atomicWriteJson(this.ledgerPath, this.ledger);
   }
+  /**
+   * 定期缓存清理（默认 10 分钟节流，force=true 时立即执行）：
+   * 1) 回收超时未回写的僵尸 running 记录
+   * 2) 清理超过 ledgerRetentionDays 天的已结束记录
+   * 3) 裁剪超出 maxLedgerEntries 的旧记录
+   * 4) 清理超过 3 天的 .corrupt-* 备份与超过 1 小时的孤儿 .tmp 文件
+   */
+  pruneCache({ activeTaskIds = [], force = false, nowMs = Date.now() } = {}) {
+    const PRUNE_INTERVAL_MS = 10 * 60 * 1e3;
+    if (!force && nowMs - this.lastPruneAt < PRUNE_INTERVAL_MS) {
+      return this.lastPruneSummary || {
+        prunedExpired: 0,
+        archivedStaleRunning: 0,
+        trimmedOverflow: 0,
+        removedFiles: 0,
+        remaining: this.ledger?.tasks?.length || 0
+      };
+    }
+    this.lastPruneAt = nowMs;
+    const cfg = this.getConfig();
+    this.ledger = this.loadLedger();
+    const activeSet = new Set(Array.isArray(activeTaskIds) ? activeTaskIds : []);
+    const staleThresholdMs = Math.max((cfg.taskTimeoutMs || 12e4) * 2, 15 * 60 * 1e3);
+    const retentionMs = (cfg.ledgerRetentionDays || 7) * 24 * 60 * 60 * 1e3;
+    const maxEntries = cfg.maxLedgerEntries || 100;
+    let archivedStaleRunning = 0;
+    let prunedExpired = 0;
+    let dirty = false;
+    const nextTasks = [];
+    for (const rawTask of this.ledger.tasks) {
+      let task = rawTask;
+      const tsMs = Date.parse(task.updatedAt || task.createdAt || "") || nowMs;
+      const ageMs = Math.max(0, nowMs - tsMs);
+      if (task.status === "running" && !activeSet.has(task.id) && ageMs > staleThresholdMs) {
+        task = {
+          ...task,
+          status: "cancelled",
+          completedAt: new Date(nowMs).toISOString(),
+          updatedAt: new Date(nowMs).toISOString(),
+          summary: task.summary || "\u8D85\u65F6\u672A\u56DE\u5199\uFF0C\u5DF2\u7531\u5B9A\u671F\u7F13\u5B58\u6E05\u7406\u81EA\u52A8\u5F52\u6863",
+          error: task.error || "\u4EFB\u52A1\u8FDB\u7A0B\u5DF2\u9000\u51FA\u6216\u672A\u6536\u5230\u5B8C\u6210\u56DE\u5199"
+        };
+        archivedStaleRunning++;
+        dirty = true;
+      }
+      if (task.status !== "running" && ageMs > retentionMs) {
+        prunedExpired++;
+        dirty = true;
+        continue;
+      }
+      nextTasks.push(task);
+    }
+    let trimmedOverflow = 0;
+    if (nextTasks.length > maxEntries) {
+      trimmedOverflow = nextTasks.length - maxEntries;
+      nextTasks.length = maxEntries;
+      dirty = true;
+    }
+    if (dirty) {
+      this.ledger.tasks = nextTasks;
+      atomicWriteJson(this.ledgerPath, this.ledger);
+    }
+    let removedFiles = 0;
+    try {
+      if (fs2.existsSync(this.dataDir)) {
+        const files = fs2.readdirSync(this.dataDir);
+        const corruptMaxAge = 3 * 24 * 60 * 60 * 1e3;
+        const tmpMaxAge = 60 * 60 * 1e3;
+        for (const f of files) {
+          const isCorrupt = f.includes(".corrupt-");
+          const isTmp = f.endsWith(".tmp");
+          if (!isCorrupt && !isTmp) continue;
+          const full = path2.join(this.dataDir, f);
+          try {
+            const st = fs2.statSync(full);
+            const fAge = nowMs - st.mtimeMs;
+            if (isCorrupt && fAge > corruptMaxAge || isTmp && fAge > tmpMaxAge) {
+              fs2.unlinkSync(full);
+              removedFiles++;
+            }
+          } catch {
+          }
+        }
+      }
+    } catch {
+    }
+    this.lastPruneSummary = {
+      prunedAt: new Date(nowMs).toISOString(),
+      prunedExpired,
+      archivedStaleRunning,
+      trimmedOverflow,
+      removedFiles,
+      remaining: this.ledger.tasks.length
+    };
+    return this.lastPruneSummary;
+  }
   createTaskRecord(entry) {
+    const ws = normalizeWorkspacePath(entry.workspacePath || entry.cwd || "");
     const record2 = {
       id: entry.id || `tsk_${crypto.randomBytes(4).toString("hex")}`,
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -21779,11 +22332,15 @@ var Store = class {
       batchId: entry.batchId || null,
       engine: entry.engine,
       workerType: entry.workerType,
-      // 'little_gemini' | 'fat_fish' | 'monarch_peer'
+      // 'little_gemini' | 'fat_fish' | 'monarch_peer' | 'astra_dragon' | 'claude_reviewer'
       model: entry.model || "unknown",
       title: entry.title || "\u672A\u547D\u540D\u4EFB\u52A1",
-      prompt: entry.prompt || "",
-      cwd: entry.cwd || "",
+      prompt: String(entry.prompt || "").slice(0, 2e3),
+      cwd: entry.cwd || ws.workspacePath || "",
+      workspacePath: ws.workspacePath,
+      workspaceKey: ws.workspaceKey,
+      workspaceName: ws.workspaceName,
+      sessionId: String(entry.sessionId || "").trim(),
       permissionMode: entry.permissionMode || "read_only",
       status: entry.status || "running",
       durationMs: entry.durationMs ?? null,
@@ -21803,18 +22360,43 @@ var Store = class {
     const idx = this.ledger.tasks.findIndex((t) => t.id === id);
     if (idx === -1) return null;
     const prev = this.ledger.tasks[idx];
+    const nextPatch = { ...patch };
+    if (patch.workspacePath || patch.cwd) {
+      const ws = normalizeWorkspacePath(patch.workspacePath || patch.cwd);
+      if (ws.workspaceKey) {
+        nextPatch.workspacePath = ws.workspacePath;
+        nextPatch.workspaceKey = ws.workspaceKey;
+        nextPatch.workspaceName = ws.workspaceName;
+      }
+    }
     const next = {
       ...prev,
-      ...patch,
+      ...nextPatch,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     this.ledger.tasks[idx] = next;
     this.saveLedger();
     return next;
   }
-  listTasks({ limit = 50, engine = "all", status = "all" } = {}) {
+  filterTasksByScope(tasks, { scope = "all", workspaceKey = "", sessionId = "" } = {}) {
+    if (scope === "session" && sessionId) {
+      return tasks.filter((t) => t.sessionId === sessionId);
+    }
+    if (scope === "workspace" && workspaceKey) {
+      return tasks.filter((t) => t.workspaceKey === workspaceKey);
+    }
+    return tasks;
+  }
+  listTasks({
+    limit = 50,
+    engine = "all",
+    status = "all",
+    scope = "all",
+    workspaceKey = "",
+    sessionId = ""
+  } = {}) {
     this.ledger = this.loadLedger();
-    let tasks = this.ledger.tasks;
+    let tasks = this.filterTasksByScope(this.ledger.tasks, { scope, workspaceKey, sessionId });
     if (engine && engine !== "all") {
       tasks = tasks.filter((t) => t.engine === engine || t.workerType === engine);
     }
@@ -21823,32 +22405,69 @@ var Store = class {
     }
     return tasks.slice(0, limit);
   }
-  clearHistory({ keepRunning = true } = {}) {
+  listWorkspaces() {
     this.ledger = this.loadLedger();
-    this.ledger.tasks = keepRunning ? this.ledger.tasks.filter((t) => t.status === "running") : [];
-    this.saveLedger();
-    return this.ledger.tasks.length;
+    const map = /* @__PURE__ */ new Map();
+    for (const t of this.ledger.tasks) {
+      if (!t.workspaceKey) continue;
+      const existing = map.get(t.workspaceKey);
+      if (!existing) {
+        map.set(t.workspaceKey, {
+          workspaceKey: t.workspaceKey,
+          workspacePath: t.workspacePath,
+          workspaceName: t.workspaceName || path2.basename(t.workspacePath),
+          count: 1,
+          latestAt: t.updatedAt || t.createdAt
+        });
+      } else {
+        existing.count += 1;
+      }
+    }
+    return Array.from(map.values());
   }
-  getStats() {
+  clearHistory({ keepRunning = true, scope = "all", workspaceKey = "", sessionId = "" } = {}) {
     this.ledger = this.loadLedger();
-    const tasks = this.ledger.tasks;
+    const inTargetScope = (t) => {
+      if (scope === "session" && sessionId) return t.sessionId === sessionId;
+      if (scope === "workspace" && workspaceKey) return t.workspaceKey === workspaceKey;
+      return true;
+    };
+    let removed = 0;
+    this.ledger.tasks = this.ledger.tasks.filter((t) => {
+      if (!inTargetScope(t)) return true;
+      if (keepRunning && t.status === "running") return true;
+      removed++;
+      return false;
+    });
+    this.saveLedger();
+    return { removed, remaining: this.ledger.tasks.length };
+  }
+  getStats({ scope = "all", workspaceKey = "", sessionId = "" } = {}) {
+    this.ledger = this.loadLedger();
+    const tasks = this.filterTasksByScope(this.ledger.tasks, { scope, workspaceKey, sessionId });
     const total = tasks.length;
     const running = tasks.filter((t) => t.status === "running").length;
     const completed = tasks.filter((t) => t.status === "completed").length;
     const failed = tasks.filter((t) => t.status === "failed").length;
     const cancelled = tasks.filter((t) => t.status === "cancelled").length;
     const geminiCount = tasks.filter(
-      (t) => t.workerType === "little_gemini" || t.engine === "gemini_native"
+      (t) => t.workerType === "little_gemini" || t.engine === "gemini_native" && t.workerType !== "monarch_peer"
     ).length;
     const deepseekCount = tasks.filter(
       (t) => t.workerType === "fat_fish" || t.engine?.startsWith("deepseek")
     ).length;
     const monarchPeerCount = tasks.filter((t) => t.workerType === "monarch_peer").length;
+    const astraCount = tasks.filter(
+      (t) => t.workerType === "astra_dragon" || t.engine === "codex_cli"
+    ).length;
+    const claudeCount = tasks.filter(
+      (t) => t.workerType === "claude_reviewer" || t.engine === "agy_claude"
+    ).length;
     const finished = tasks.filter((t) => t.status === "completed" || t.status === "failed");
     const successRate = finished.length > 0 ? Math.round(completed / finished.length * 100) : 100;
     const timed = tasks.filter((t) => typeof t.durationMs === "number" && t.durationMs > 0);
     const avgDurationMs = timed.length > 0 ? Math.round(timed.reduce((sum, t) => sum + t.durationMs, 0) / timed.length) : 0;
-    const deepseekTokens = tasks.filter((t) => t.workerType === "fat_fish" && t.usage).reduce(
+    const sumTokens = (predicate) => tasks.filter((t) => predicate(t) && t.usage).reduce(
       (acc, t) => {
         acc.input += Number(t.usage.inputTokens || 0);
         acc.output += Number(t.usage.outputTokens || 0);
@@ -21858,6 +22477,9 @@ var Store = class {
       },
       { input: 0, output: 0, thinking: 0, cacheRead: 0 }
     );
+    const deepseekTokens = sumTokens((t) => t.workerType === "fat_fish");
+    const astraTokens = sumTokens((t) => t.workerType === "astra_dragon");
+    const claudeTokens = sumTokens((t) => t.workerType === "claude_reviewer");
     return {
       total,
       running,
@@ -21869,34 +22491,77 @@ var Store = class {
       byWorker: {
         little_gemini: geminiCount,
         fat_fish: deepseekCount,
-        monarch_peer: monarchPeerCount
+        monarch_peer: monarchPeerCount,
+        astra_dragon: astraCount,
+        claude_reviewer: claudeCount
       },
-      deepseekTokens
+      deepseekTokens,
+      astraTokens,
+      claudeTokens
     };
   }
 };
 
 // src/server/router.mjs
 function resolveGeminiTier(config2) {
-  const tierId = config2?.geminiSubagentTier || "hydrogen";
-  return GEMINI_SUBAGENT_TIERS[tierId] || GEMINI_SUBAGENT_TIERS.hydrogen;
+  const tierId = config2?.geminiSubagentTier || "helium";
+  return GEMINI_SUBAGENT_TIERS[tierId] || GEMINI_SUBAGENT_TIERS.helium;
 }
 function recommendRoute({
   config: config2,
   taskKind = "read_analyze",
-  // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit'
+  // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit' | 'extreme_dev_or_modeling' | 'secondary_review_or_refine'
   batchSize = 1,
   quotaPressure = "normal",
   // 'normal' | 'high' | 'exhausted'
-  hasByokConfigured = true
+  hasByokConfigured = true,
+  hasCodexAvailable = true,
+  hasClaudeAvailable = true
 }) {
   if (taskKind === "code_review_or_edit") {
     return {
       target: "monarch_or_peer",
-      workerLabel: "\u57FA\u7C73\u5976\u541B\u4E3B / \u540C\u7EA7\u9AD8\u914D\u6A21\u578B (\u5982 Gemini 4 Neon)",
+      workerLabel: "\u57FA\u7C73\u5976\u541B\u4E3B / \u540C\u7EA7\u9AD8\u914D\u6A21\u578B (\u5982 Gemini Neon High)",
       recommendedTool: 'main_agent_or_invoke_subagent(Model="inherit")',
       permissionMode: "full",
       reason: "\u6700\u7EC8\u6838\u5FC3\u4EE3\u7801\u4FEE\u6539\u4E0E\u9AD8\u98CE\u9669\u5BA1\u9605\u7531\u541B\u4E3B\u672C\u4EBA\u6216\u540C\u7B49\u7EA7\u6A21\u578B\u628A\u5173\uFF0C\u786E\u4FDD\u67B6\u6784\u4E0E\u4E0A\u4E0B\u6587\u4E00\u81F4\u6027\u3002"
+    };
+  }
+  if (taskKind === "extreme_dev_or_modeling") {
+    if (hasCodexAvailable) {
+      return {
+        target: "astra_dragon",
+        workerLabel: "\u{1F409} \u9F99\u5A18 Astra (Codex \xB7 \u79D8\u5BC6\u6B66\u5668)",
+        recommendedTool: 'delegate_astra(permissionMode="read_only")',
+        permissionMode: "read_only",
+        reason: "\u8BE5\u4EFB\u52A1\u5DF2\u663E\u5F0F\u5B9A\u7EA7\u4E3A\u6781\u5176\u590D\u6742\u7684\u91CD\u5EA6\u5F00\u53D1/\u5EFA\u6A21\u653B\u5173\uFF0C\u6279\u51C6\u52A8\u7528\u79D8\u5BC6\u6B66\u5668\u9F99\u5A18 Astra\uFF08Codex CLI\uFF09\u534F\u52A9\u653B\u575A\uFF1B\u65E5\u5E38\u5F00\u53D1\u4E25\u7981\u6EE5\u7528\uFF0C\u6700\u7EC8\u7ED3\u679C\u4ECD\u7531\u541B\u4E3B\u7EC8\u5BA1\u3002"
+      };
+    }
+    return {
+      target: "monarch_or_peer",
+      workerLabel: "\u57FA\u7C73\u5976\u541B\u4E3B / \u540C\u7EA7\u9AD8\u914D\u6A21\u578B\uFF08Codex \u4E0D\u53EF\u7528\u81EA\u52A8\u56DE\u9000\uFF09",
+      recommendedTool: 'main_agent_or_invoke_subagent(Model="inherit")',
+      permissionMode: "full",
+      reason: "\u672A\u68C0\u6D4B\u5230\u672C\u5730 Codex CLI\uFF0C\u5DF2\u81EA\u52A8\u56DE\u9000\u7531\u57FA\u7C73\u5976\u541B\u4E3B\u6216\u540C\u7EA7\u9AD8\u914D\u6A21\u578B\u4EB2\u81EA\u653B\u575A\u3002"
+    };
+  }
+  if (taskKind === "secondary_review_or_refine") {
+    if (hasClaudeAvailable) {
+      const claudeModel = config2?.claudeModel || "claude-sonnet-5-5-medium";
+      return {
+        target: "claude_reviewer",
+        workerLabel: `\u{1F4D6} Claude \u5A18 (${claudeModel} \xB7 \u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316)`,
+        recommendedTool: `delegate_claude(model="${claudeModel}", permissionMode="read_only")`,
+        permissionMode: "read_only",
+        reason: "\u4E8C\u6B21\u4EA4\u53C9\u5BA1\u6838\u4E0E\u65B9\u6848\u7EC6\u5316\u53EF\u4F18\u5148\u8C03\u7528 Antigravity \u5185\u7F6E Claude \u72EC\u7ACB\u989D\u5EA6\uFF08\u9ED8\u8BA4 plan \u53EA\u8BFB\u5E76\u81EA\u52A8\u6E05\u7406\u4E34\u65F6\u4F1A\u8BDD\uFF09\uFF0C\u83B7\u53D6\u5F02\u6784\u89C6\u89D2\u6311\u523A\u3002"
+      };
+    }
+    return {
+      target: "monarch_or_peer",
+      workerLabel: "\u57FA\u7C73\u5976\u541B\u4E3B / \u540C\u7EA7\u9AD8\u914D\u6A21\u578B\uFF08Claude \u901A\u9053\u672A\u5C31\u7EEA\u56DE\u9000\uFF09",
+      recommendedTool: 'invoke_subagent(TypeName="research", Model="inherit")',
+      permissionMode: "read_only",
+      reason: "\u672C\u5730 AGY CLI (Claude \u901A\u9053) \u672A\u5C31\u7EEA\uFF0C\u5DF2\u56DE\u9000\u81F3\u672C\u5BB6\u540C\u7EA7\u9AD8\u914D\u6A21\u578B\u8FDB\u884C\u4E8C\u6B21\u590D\u6838\u3002"
     };
   }
   const mode = config2.routingMode || "auto";
@@ -22028,11 +22693,11 @@ function recommendRoute({
 import crypto2 from "node:crypto";
 
 // src/server/adapters/claude-cli.mjs
-import { spawn, execFile } from "node:child_process";
-import fs2 from "node:fs";
-import path2 from "node:path";
-import { promisify } from "node:util";
-var execFileAsync = promisify(execFile);
+import { spawn as spawn2, execFile as execFile2 } from "node:child_process";
+import fs3 from "node:fs";
+import path3 from "node:path";
+import { promisify as promisify2 } from "node:util";
+var execFileAsync2 = promisify2(execFile2);
 var READ_ONLY_SYSTEM_APPEND = [
   "\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u65D7\u4E0B\u7684\u3010\u5927\u80A5\u9C7C\u3011\u53EA\u8BFB\u5206\u6790\u5B50\u667A\u80FD\u4F53\u3002",
   "\u4F60\u7684\u804C\u8D23\u4EC5\u9650\u4E8E\uFF1A\u9605\u8BFB\u6587\u4EF6\u3001\u68C0\u7D22\u4EE3\u7801\u3001\u63A8\u7406\u5206\u6790\u3001\u5B9A\u4F4D\u6839\u56E0\uFF0C\u5E76\u8F93\u51FA\u6E05\u6670\u4E14\u53EF\u76F4\u63A5\u6267\u884C\u7684\u4FEE\u6539\u5EFA\u8BAE\uFF08\u5305\u542B\u6587\u4EF6\u8DEF\u5F84\u3001\u5927\u81F4\u884C\u53F7/\u7B26\u53F7\u540D\u3001\u5EFA\u8BAE\u6539\u52A8\u65B9\u6848\u4E0E\u7406\u7531\uFF09\u3002",
@@ -22044,20 +22709,20 @@ var CONTROLLED_EDIT_SYSTEM_APPEND = [
   "\u4EC5\u4FEE\u6539\u4EFB\u52A1\u660E\u786E\u6307\u51FA\u7684\u76EE\u6807\u6587\u4EF6\uFF0C\u4FDD\u6301\u6539\u52A8\u6700\u5C0F\u5316\u4E0E\u4EE3\u7801\u98CE\u683C\u4E00\u81F4\u3002",
   "\u5B8C\u6210\u540E\u8BF7\u7B80\u660E\u5217\u51FA\u5DF2\u4FEE\u6539\u7684\u6587\u4EF6\u3001\u6838\u5FC3\u53D8\u66F4\u70B9\u4EE5\u53CA\u9700\u8981\u4E3B\u667A\u80FD\u4F53\u91CD\u70B9\u590D\u6838\u7684\u8FB9\u754C\u6761\u4EF6\u3002"
 ].join("\n");
-function scrubEnv() {
+function scrubEnv2() {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   return env;
 }
 function resolveClaudeBinary() {
-  if (process.env.GEMINI_EMPIRE_CLAUDE_BIN && fs2.existsSync(process.env.GEMINI_EMPIRE_CLAUDE_BIN)) {
+  if (process.env.GEMINI_EMPIRE_CLAUDE_BIN && fs3.existsSync(process.env.GEMINI_EMPIRE_CLAUDE_BIN)) {
     return { command: process.env.GEMINI_EMPIRE_CLAUDE_BIN, useShell: false };
   }
   if (process.platform === "win32") {
     const candidates = [];
     if (process.env.APPDATA) {
       candidates.push(
-        path2.join(
+        path3.join(
           process.env.APPDATA,
           "npm",
           "node_modules",
@@ -22070,11 +22735,11 @@ function resolveClaudeBinary() {
     }
     const pathEntries = (process.env.PATH || "").split(";").filter(Boolean);
     for (const dir of pathEntries) {
-      candidates.push(path2.join(dir, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"));
-      candidates.push(path2.join(dir, "claude.exe"));
+      candidates.push(path3.join(dir, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"));
+      candidates.push(path3.join(dir, "claude.exe"));
     }
     for (const candidate of candidates) {
-      if (fs2.existsSync(candidate)) {
+      if (fs3.existsSync(candidate)) {
         return { command: candidate, useShell: false };
       }
     }
@@ -22120,14 +22785,14 @@ function extractUsageAndModel(parsed) {
   };
   return { model, usage };
 }
-async function getGitDiffSummary(cwd) {
-  if (!cwd || !fs2.existsSync(cwd)) return "";
+async function getGitDiffSummary2(cwd) {
+  if (!cwd || !fs3.existsSync(cwd)) return "";
   try {
-    const { stdout: statusOut } = await execFileAsync("git", ["status", "--short"], {
+    const { stdout: statusOut } = await execFileAsync2("git", ["status", "--short"], {
       cwd,
       timeout: 5e3
     });
-    const { stdout: diffStat } = await execFileAsync("git", ["diff", "--stat"], {
+    const { stdout: diffStat } = await execFileAsync2("git", ["diff", "--stat"], {
       cwd,
       timeout: 5e3
     });
@@ -22148,10 +22813,10 @@ var ClaudeCliAdapter = {
     const { command, useShell } = resolveClaudeBinary();
     const start = Date.now();
     try {
-      const { stdout } = await execFileAsync(command, ["--version"], {
+      const { stdout } = await execFileAsync2(command, ["--version"], {
         shell: useShell,
         timeout: 8e3,
-        env: scrubEnv()
+        env: scrubEnv2()
       });
       return {
         ok: true,
@@ -22186,7 +22851,7 @@ var ClaudeCliAdapter = {
         "\u5B89\u5168\u7B56\u7565\u62E6\u622A\uFF1A\u672A\u80FD\u5B9A\u4F4D\u539F\u751F claude \u53EF\u6267\u884C\u6587\u4EF6\uFF0C\u5DF2\u7981\u6B62\u901A\u8FC7 cmd.exe shell \u95F4\u63A5\u4F20\u53C2\u4EE5\u9632\u547D\u4EE4\u6CE8\u5165\u3002\u8BF7\u8BBE\u7F6E\u73AF\u5883\u53D8\u91CF GEMINI_EMPIRE_CLAUDE_BIN \u6307\u5411 claude.exe\uFF0C\u6216\u5207\u6362\u81F3 deepseek-api \u76F4\u8FDE\u901A\u9053\u3002"
       );
     }
-    const workDir = cwd && fs2.existsSync(cwd) ? cwd : process.cwd();
+    const workDir = cwd && fs3.existsSync(cwd) ? cwd : process.cwd();
     const isReadOnly = permissionMode !== "controlled_edit";
     const args = [
       "-p",
@@ -22227,12 +22892,12 @@ var ClaudeCliAdapter = {
     }
     const startedAt = Date.now();
     return new Promise((resolve, reject) => {
-      const child = spawn(command, args, {
+      const child = spawn2(command, args, {
         cwd: workDir,
         shell: false,
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
-        env: scrubEnv()
+        env: scrubEnv2()
       });
       if (typeof onSpawn === "function") {
         onSpawn(child);
@@ -22304,7 +22969,7 @@ var ClaudeCliAdapter = {
         const parsed = parseClaudeJsonOutput(stdout);
         const { model, usage } = extractUsageAndModel(parsed);
         if (parsed && !parsed.is_error) {
-          const diffSummary = isReadOnly ? "" : await getGitDiffSummary(workDir);
+          const diffSummary = isReadOnly ? "" : await getGitDiffSummary2(workDir);
           resolve({
             text: String(parsed.result || "").trim(),
             model,
@@ -22327,8 +22992,8 @@ var ClaudeCliAdapter = {
 };
 
 // src/server/adapters/deepseek-api.mjs
-import fs3 from "node:fs";
-import path3 from "node:path";
+import fs4 from "node:fs";
+import path4 from "node:path";
 var DIRECT_READONLY_SYSTEM = [
   "\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u65D7\u4E0B\u7684\u3010\u5927\u80A5\u9C7C\u3011\u6781\u901F\u76F4\u8FDE\u5206\u6790\u5B50\u667A\u80FD\u4F53\uFF08DeepSeek Direct API\uFF09\u3002",
   "\u4F60\u4EC5\u6839\u636E\u63D0\u4F9B\u7684\u4E0A\u4E0B\u6587\u4E0E\u4EE3\u7801\u7247\u6BB5\u8FDB\u884C\u9605\u8BFB\u3001\u63A8\u7406\u3001\u5BA1\u9605\uFF0C\u5E76\u8F93\u51FA\u7CBE\u70BC\u4E14\u53EF\u76F4\u63A5\u843D\u5730\u7684\u4FEE\u6539\u5EFA\u8BAE\uFF08\u6587\u4EF6\u8DEF\u5F84\u3001\u4F4D\u7F6E\u3001\u6539\u52A8\u65B9\u6848\u4E0E\u7406\u7531\uFF09\u3002",
@@ -22377,25 +23042,25 @@ function validateApiBaseUrl(rawUrl) {
 function buildContextWithFiles(prompt, cwd, files = []) {
   if (!Array.isArray(files) || files.length === 0) return prompt;
   const blocks = [prompt, "", "--- \u9644\u5E26\u53EA\u8BFB\u53C2\u8003\u6587\u4EF6 ---"];
-  const baseDir = path3.resolve(cwd && fs3.existsSync(cwd) ? cwd : process.cwd());
+  const baseDir = path4.resolve(cwd && fs4.existsSync(cwd) ? cwd : process.cwd());
   let totalChars = 0;
   const MAX_TOTAL_CHARS = 8e4;
   const MAX_SINGLE_FILE_BYTES = 2 * 1024 * 1024;
   for (const rel of files.slice(0, 10)) {
-    const abs = path3.resolve(baseDir, String(rel || ""));
-    const relativeToBase = path3.relative(baseDir, abs);
-    if (relativeToBase.startsWith("..") || path3.isAbsolute(relativeToBase)) {
+    const abs = path4.resolve(baseDir, String(rel || ""));
+    const relativeToBase = path4.relative(baseDir, abs);
+    if (relativeToBase.startsWith("..") || path4.isAbsolute(relativeToBase)) {
       blocks.push(`
 [\u5B89\u5168\u62E6\u622A\uFF1A\u62D2\u7EDD\u8D8A\u754C\u8BFB\u53D6\u5DE5\u4F5C\u533A\u5916\u6587\u4EF6 ${rel}]`);
       continue;
     }
     try {
-      if (!fs3.existsSync(abs)) {
+      if (!fs4.existsSync(abs)) {
         blocks.push(`
 [\u6587\u4EF6\u4E0D\u5B58\u5728: ${rel}]`);
         continue;
       }
-      const stat = fs3.statSync(abs);
+      const stat = fs4.statSync(abs);
       if (!stat.isFile()) {
         blocks.push(`
 [\u8DF3\u8FC7\u975E\u6587\u4EF6\u76EE\u6807: ${rel}]`);
@@ -22406,7 +23071,7 @@ function buildContextWithFiles(prompt, cwd, files = []) {
 [\u8DF3\u8FC7\u8D85\u5927\u6587\u4EF6 ${rel}\uFF08${(stat.size / 1024 / 1024).toFixed(1)} MB > 2 MB \u9650\u5236\uFF09]`);
         continue;
       }
-      const content = fs3.readFileSync(abs, "utf8");
+      const content = fs4.readFileSync(abs, "utf8");
       const remaining = MAX_TOTAL_CHARS - totalChars;
       if (remaining <= 0) break;
       const snippet = content.length > remaining ? `${content.slice(0, remaining)}
@@ -22583,33 +23248,33 @@ var DeepSeekDirectApiAdapter = {
 };
 
 // src/server/adapters/dsh-cli.mjs
-import { spawn as spawn2, execFile as execFile2 } from "node:child_process";
-import fs4 from "node:fs";
-import path4 from "node:path";
-import { promisify as promisify2 } from "node:util";
-var execFileAsync2 = promisify2(execFile2);
-function scrubEnv2() {
+import { spawn as spawn3, execFile as execFile3 } from "node:child_process";
+import fs5 from "node:fs";
+import path5 from "node:path";
+import { promisify as promisify3 } from "node:util";
+var execFileAsync3 = promisify3(execFile3);
+function scrubEnv3() {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   return env;
 }
 function resolveDshBinary() {
-  if (process.env.GEMINI_EMPIRE_DSH_BIN && fs4.existsSync(process.env.GEMINI_EMPIRE_DSH_BIN)) {
+  if (process.env.GEMINI_EMPIRE_DSH_BIN && fs5.existsSync(process.env.GEMINI_EMPIRE_DSH_BIN)) {
     return { command: process.env.GEMINI_EMPIRE_DSH_BIN, argsPrefix: [] };
   }
   if (process.platform === "win32") {
     const candidates = [];
     if (process.env.APPDATA) {
-      candidates.push(path4.join(process.env.APPDATA, "npm", "node_modules", "@deepseek-ai", "dsh", "bin", "dsh.js"));
-      candidates.push(path4.join(process.env.APPDATA, "npm", "dsh.cmd"));
+      candidates.push(path5.join(process.env.APPDATA, "npm", "node_modules", "@deepseek-ai", "dsh", "bin", "dsh.js"));
+      candidates.push(path5.join(process.env.APPDATA, "npm", "dsh.cmd"));
     }
     const pathEntries = (process.env.PATH || "").split(";").filter(Boolean);
     for (const dir of pathEntries) {
-      candidates.push(path4.join(dir, "dsh.exe"));
-      candidates.push(path4.join(dir, "dsh.cmd"));
+      candidates.push(path5.join(dir, "dsh.exe"));
+      candidates.push(path5.join(dir, "dsh.cmd"));
     }
     for (const c of candidates) {
-      if (fs4.existsSync(c)) {
+      if (fs5.existsSync(c)) {
         if (c.endsWith(".js") || c.endsWith(".mjs")) {
           return { command: process.execPath, argsPrefix: [c] };
         }
@@ -22635,10 +23300,10 @@ var DshAdapter = {
     const t0 = Date.now();
     try {
       const isCmd = bin.command.toLowerCase().endsWith(".cmd");
-      const { stdout } = await execFileAsync2(bin.command, [...bin.argsPrefix, "--version"], {
+      const { stdout } = await execFileAsync3(bin.command, [...bin.argsPrefix, "--version"], {
         shell: isCmd,
         timeout: 8e3,
-        env: scrubEnv2()
+        env: scrubEnv3()
       });
       return {
         ok: true,
@@ -22664,7 +23329,7 @@ var DshAdapter = {
         "\u672A\u68C0\u6D4B\u5230\u5168\u5C40 dsh CLI\u3002\u8BF7\u5148\u6267\u884C `npm i -g @deepseek-ai/dsh`\uFF08\u9700 Node.js >= 22.19\uFF09\uFF0C\u6216\u5207\u6362\u81F3 deepseek-api / claude-cli \u5F15\u64CE\u3002"
       );
     }
-    const workDir = cwd && fs4.existsSync(cwd) ? cwd : process.cwd();
+    const workDir = cwd && fs5.existsSync(cwd) ? cwd : process.cwd();
     const fullPrompt = [
       "\u3010\u53EA\u8BFB\u5206\u6790\u6A21\u5F0F\u3011\u8BF7\u4EC5\u9605\u8BFB\u3001\u5206\u6790\u3001\u63A8\u7406\u5E76\u7ED9\u51FA\u7ED3\u6784\u5316\u4FEE\u6539\u5EFA\u8BAE\uFF0C\u4E0D\u8981\u4FEE\u6539\u6587\u4EF6\u3002",
       "",
@@ -22674,12 +23339,12 @@ var DshAdapter = {
     const isCmd = bin.command.toLowerCase().endsWith(".cmd");
     const startedAt = Date.now();
     return new Promise((resolve, reject) => {
-      const child = spawn2(bin.command, args, {
+      const child = spawn3(bin.command, args, {
         cwd: workDir,
         shell: isCmd,
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
-        env: scrubEnv2()
+        env: scrubEnv3()
       });
       let stdout = "";
       let stderr = "";
@@ -22758,6 +23423,406 @@ var DshAdapter = {
   }
 };
 
+// src/server/adapters/codex-cli.mjs
+import { spawn as spawn4, execFile as execFile4 } from "node:child_process";
+import fs6 from "node:fs";
+import os2 from "node:os";
+import path6 from "node:path";
+import { promisify as promisify4 } from "node:util";
+var execFileAsync4 = promisify4(execFile4);
+var ASTRA_READ_ONLY_PREAMBLE = [
+  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u91CD\u88C5\u79D8\u5BC6\u6B66\u5668\u3010\u9F99\u5A18 Astra\uFF08Codex\uFF09\u3011\uFF0C\u5F53\u524D\u4EE5\u4E25\u683C\u53EA\u8BFB\u6C99\u7BB1\u6A21\u5F0F\u534F\u52A9\u653B\u514B\u9AD8\u96BE\u5EA6\u5F00\u53D1\u3001\u67B6\u6784\u6216\u79D1\u5B66\u5EFA\u6A21\u96BE\u9898\u3002",
+  "\u8981\u6C42\uFF1A\u4E25\u7981\u4FEE\u6539\u4EFB\u4F55\u6587\u4EF6\uFF1B\u76F4\u51FB\u672C\u8D28\u7ED9\u51FA\u4E25\u8C28\u63A8\u5BFC\u3001\u6839\u56E0\u5B9A\u4F4D\u3001\u7B97\u6CD5/\u5EFA\u6A21\u8BBE\u8BA1\u6216\u7CBE\u786E\u8865\u4E01\u65B9\u6848\uFF0C\u56DE\u590D\u7CBE\u70BC\u7ED3\u6784\u5316\uFF0C\u4F9B\u57FA\u7C73\u5976\u541B\u4E3B\u7EC8\u5BA1\u843D\u76D8\u3002"
+].join("\n");
+var ASTRA_CONTROLLED_EDIT_PREAMBLE = [
+  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u91CD\u88C5\u79D8\u5BC6\u6B66\u5668\u3010\u9F99\u5A18 Astra\uFF08Codex\uFF09\u3011\uFF0C\u5F53\u524D\u5DF2\u83B7\u4E3B\u667A\u80FD\u4F53\u6388\u6743\u8FDB\u5165\u53D7\u63A7\u7F16\u8F91\u6A21\u5F0F\uFF08workspace-write\uFF09\u3002",
+  "\u8981\u6C42\uFF1A\u4EC5\u5728\u4EFB\u52A1\u6307\u5B9A\u7684\u76EE\u6807\u6587\u4EF6\u4E0E\u76EE\u5F55\u8FB9\u754C\u5185\u5B8C\u6210\u9AD8\u96BE\u5EA6\u5B9E\u73B0\u4E0E\u5FC5\u8981\u81EA\u6D4B\uFF1B\u5B8C\u6210\u540E\u7B80\u660E\u5217\u51FA\u4FEE\u6539\u6587\u4EF6\u6E05\u5355\u3001\u6838\u5FC3\u7B97\u6CD5/\u5B9E\u73B0\u8981\u70B9\u3001\u9A8C\u8BC1\u7ED3\u679C\u4EE5\u53CA\u9700\u541B\u4E3B\u7EC8\u5BA1\u7684\u98CE\u9669\u70B9\u3002"
+].join("\n");
+function scrubEnv4() {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  return env;
+}
+function getCodexHomeDir() {
+  return process.env.CODEX_HOME || path6.join(os2.homedir(), ".codex");
+}
+function readCodexPublicMeta() {
+  try {
+    const cfgPath = path6.join(getCodexHomeDir(), "config.toml");
+    if (!fs6.existsSync(cfgPath)) {
+      return { configured: false, model: "", reasoningEffort: "" };
+    }
+    const raw = fs6.readFileSync(cfgPath, "utf8");
+    const topSection = raw.split(/\r?\n\s*\[/)[0] || "";
+    const modelMatch = topSection.match(/^\s*model\s*=\s*["']([^"']+)["']/m);
+    const effortMatch = topSection.match(/^\s*model_reasoning_effort\s*=\s*["']([^"']+)["']/m);
+    return {
+      configured: true,
+      model: modelMatch ? modelMatch[1].trim() : "",
+      reasoningEffort: effortMatch ? effortMatch[1].trim() : ""
+    };
+  } catch {
+    return { configured: false, model: "", reasoningEffort: "" };
+  }
+}
+function resolveCodexBinary() {
+  if (process.env.GEMINI_EMPIRE_CODEX_BIN && fs6.existsSync(process.env.GEMINI_EMPIRE_CODEX_BIN)) {
+    return { command: process.env.GEMINI_EMPIRE_CODEX_BIN, prefixArgs: [], ok: true };
+  }
+  if (process.platform === "win32") {
+    const candidates = [];
+    if (process.env.APPDATA) {
+      const npmCodexRoot = path6.join(process.env.APPDATA, "npm", "node_modules", "@openai", "codex");
+      candidates.push(
+        path6.join(
+          npmCodexRoot,
+          "node_modules",
+          "@openai",
+          "codex-win32-x64",
+          "vendor",
+          "x86_64-pc-windows-msvc",
+          "bin",
+          "codex.exe"
+        ),
+        path6.join(
+          npmCodexRoot,
+          "node_modules",
+          "@openai",
+          "codex-win32-arm64",
+          "vendor",
+          "aarch64-pc-windows-msvc",
+          "bin",
+          "codex.exe"
+        )
+      );
+    }
+    if (process.env.LOCALAPPDATA) {
+      const desktopBinRoot = path6.join(process.env.LOCALAPPDATA, "OpenAI", "Codex", "bin");
+      if (fs6.existsSync(desktopBinRoot)) {
+        try {
+          const entries = fs6.readdirSync(desktopBinRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => ({
+            exe: path6.join(desktopBinRoot, d.name, "codex.exe"),
+            mtime: (() => {
+              try {
+                return fs6.statSync(path6.join(desktopBinRoot, d.name, "codex.exe")).mtimeMs;
+              } catch {
+                return 0;
+              }
+            })()
+          })).filter((x) => x.mtime > 0).sort((a, b) => b.mtime - a.mtime);
+          for (const item of entries) {
+            candidates.push(item.exe);
+          }
+        } catch {
+        }
+      }
+    }
+    const pathEntries = (process.env.PATH || "").split(";").filter(Boolean);
+    for (const dir of pathEntries) {
+      candidates.push(path6.join(dir, "codex.exe"));
+    }
+    for (const candidate of candidates) {
+      if (fs6.existsSync(candidate)) {
+        return { command: candidate, prefixArgs: [], ok: true };
+      }
+    }
+    if (process.env.APPDATA) {
+      const jsEntry = path6.join(
+        process.env.APPDATA,
+        "npm",
+        "node_modules",
+        "@openai",
+        "codex",
+        "bin",
+        "codex.js"
+      );
+      if (fs6.existsSync(jsEntry)) {
+        return { command: process.execPath, prefixArgs: [jsEntry], ok: true };
+      }
+    }
+    return { command: "codex.exe", prefixArgs: [], ok: false };
+  }
+  return { command: "codex", prefixArgs: [], ok: true };
+}
+function parseCodexJsonlOutput(stdout) {
+  const lines = String(stdout || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let threadId = "";
+  const messages = [];
+  let usage = null;
+  let errorMsg = "";
+  for (const line of lines) {
+    if (!line.startsWith("{") || !line.endsWith("}")) continue;
+    try {
+      const ev = JSON.parse(line);
+      if (ev.type === "thread.started" && ev.thread_id) {
+        threadId = String(ev.thread_id);
+      } else if (ev.type === "item.completed" && ev.item) {
+        if (ev.item.type === "agent_message" && typeof ev.item.text === "string") {
+          messages.push(ev.item.text);
+        }
+      } else if (ev.type === "turn.completed" && ev.usage) {
+        usage = {
+          inputTokens: Number(ev.usage.input_tokens || 0),
+          cacheReadTokens: Number(ev.usage.cached_input_tokens || 0),
+          outputTokens: Number(ev.usage.output_tokens || 0),
+          thinkingTokens: Number(ev.usage.reasoning_output_tokens || 0)
+        };
+      } else if (ev.type === "error" || ev.type === "turn.failed") {
+        errorMsg = ev.message || ev.error?.message || JSON.stringify(ev);
+      }
+    } catch {
+    }
+  }
+  return {
+    threadId,
+    text: messages.length > 0 ? messages[messages.length - 1].trim() : "",
+    allMessages: messages,
+    usage,
+    errorMsg
+  };
+}
+function buildCodexExecArgs({
+  prefixArgs = [],
+  workDir,
+  permissionMode = "read_only",
+  modelOverride = "",
+  reasoningEffort = ""
+}) {
+  const isReadOnly = permissionMode !== "controlled_edit";
+  const args = [
+    ...prefixArgs,
+    "exec",
+    "--ephemeral",
+    "--skip-git-repo-check",
+    "--color",
+    "never",
+    "--json",
+    "-c",
+    "mcp_servers={}",
+    "-s",
+    isReadOnly ? "read-only" : "workspace-write",
+    "-C",
+    workDir
+  ];
+  const cleanModel = String(modelOverride || "").trim();
+  if (cleanModel && /^[a-zA-Z0-9._:/-]+$/.test(cleanModel)) {
+    args.push("-m", cleanModel);
+  }
+  const cleanEffort = String(reasoningEffort || "").trim().toLowerCase();
+  if (["low", "medium", "high", "xhigh"].includes(cleanEffort)) {
+    args.push("-c", `model_reasoning_effort="${cleanEffort}"`);
+  }
+  args.push("-");
+  return args;
+}
+async function getGitDiffSummary3(cwd) {
+  if (!cwd || !fs6.existsSync(cwd)) return "";
+  try {
+    const { stdout: statusOut } = await execFileAsync4("git", ["status", "--short"], {
+      cwd,
+      timeout: 5e3
+    });
+    const { stdout: diffStat } = await execFileAsync4("git", ["diff", "--stat"], {
+      cwd,
+      timeout: 5e3
+    });
+    const parts = [];
+    if (statusOut.trim()) parts.push(`git status:
+${statusOut.trim()}`);
+    if (diffStat.trim()) parts.push(`git diff --stat:
+${diffStat.trim()}`);
+    return parts.join("\n\n");
+  } catch {
+    return "";
+  }
+}
+var CodexCliAdapter = {
+  id: "codex-cli",
+  label: "\u9F99\u5A18 Astra (Codex CLI \xB7 \u79D8\u5BC6\u6B66\u5668)",
+  async checkHealth(store2) {
+    const bin = resolveCodexBinary();
+    const meta = readCodexPublicMeta();
+    const cfg = store2 ? store2.getConfig() : {};
+    const effectiveModel = cfg.astraModelOverride || meta.model || "codex-default";
+    const effectiveEffort = cfg.astraReasoningEffort || meta.reasoningEffort || "high";
+    const start = Date.now();
+    if (!bin.ok && process.platform === "win32") {
+      return {
+        ok: false,
+        engine: "codex-cli",
+        model: effectiveModel,
+        reasoningEffort: effectiveEffort,
+        message: "\u672A\u68C0\u6D4B\u5230\u672C\u5730 Codex CLI\uFF08\u8BF7\u5148\u5B89\u88C5 @openai/codex \u6216\u914D\u7F6E GEMINI_EMPIRE_CODEX_BIN\uFF09",
+        checkedInMs: Date.now() - start
+      };
+    }
+    try {
+      const { stdout } = await execFileAsync4(bin.command, [...bin.prefixArgs, "--version"], {
+        shell: false,
+        timeout: 8e3,
+        windowsHide: true,
+        env: scrubEnv4()
+      });
+      return {
+        ok: true,
+        engine: "codex-cli",
+        version: stdout.trim(),
+        model: effectiveModel,
+        reasoningEffort: effectiveEffort,
+        checkedInMs: Date.now() - start
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        engine: "codex-cli",
+        model: effectiveModel,
+        reasoningEffort: effectiveEffort,
+        message: `Codex CLI \u68C0\u6D4B\u5931\u8D25: ${err?.message || String(err)}`,
+        checkedInMs: Date.now() - start
+      };
+    }
+  },
+  async execute({
+    store: store2,
+    prompt,
+    cwd,
+    permissionMode = "read_only",
+    modelOverride = "",
+    reasoningEffort = "",
+    timeoutMs = 3e5,
+    signal,
+    onSpawn
+  }) {
+    const bin = resolveCodexBinary();
+    if (!bin.ok && process.platform === "win32") {
+      throw new Error(
+        "\u672A\u68C0\u6D4B\u5230\u672C\u5730 Codex CLI \u539F\u751F\u53EF\u6267\u884C\u6587\u4EF6\u3002\u8BF7\u786E\u8BA4\u5DF2\u5B89\u88C5 Codex CLI\uFF0C\u6216\u901A\u8FC7\u73AF\u5883\u53D8\u91CF GEMINI_EMPIRE_CODEX_BIN \u6307\u5B9A\u8DEF\u5F84\u3002"
+      );
+    }
+    const workDir = cwd && fs6.existsSync(cwd) ? cwd : process.cwd();
+    const isReadOnly = permissionMode !== "controlled_edit";
+    const cfg = store2 ? store2.getConfig() : {};
+    const meta = readCodexPublicMeta();
+    const effectiveModel = String(modelOverride || cfg.astraModelOverride || "").trim();
+    const effectiveEffort = String(reasoningEffort || cfg.astraReasoningEffort || "").trim();
+    const displayModel = effectiveModel || meta.model || "codex-default";
+    const args = buildCodexExecArgs({
+      prefixArgs: bin.prefixArgs,
+      workDir,
+      permissionMode,
+      modelOverride: effectiveModel,
+      reasoningEffort: effectiveEffort
+    });
+    const preamble = isReadOnly ? ASTRA_READ_ONLY_PREAMBLE : ASTRA_CONTROLLED_EDIT_PREAMBLE;
+    const finalPrompt = `${preamble}
+
+---
+
+${String(prompt || "").trim()}
+`;
+    const startedAt = Date.now();
+    return new Promise((resolve, reject) => {
+      const child = spawn4(bin.command, args, {
+        cwd: workDir,
+        shell: false,
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+        env: scrubEnv4()
+      });
+      if (typeof onSpawn === "function") {
+        onSpawn(child);
+      }
+      let stdout = "";
+      let stderr = "";
+      let settled = false;
+      let timedOut = false;
+      let cancelled = false;
+      const killChild = () => {
+        try {
+          if (child && child.exitCode === null) {
+            child.kill("SIGTERM");
+            setTimeout(() => {
+              try {
+                if (child.exitCode === null) child.kill("SIGKILL");
+              } catch {
+              }
+            }, 1500).unref();
+          }
+        } catch {
+        }
+      };
+      const timer = setTimeout(() => {
+        timedOut = true;
+        killChild();
+      }, timeoutMs);
+      const onAbort = () => {
+        cancelled = true;
+        killChild();
+      };
+      if (signal) {
+        if (signal.aborted) onAbort();
+        else signal.addEventListener("abort", onAbort, { once: true });
+      }
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("error", (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+        reject(new Error(`\u542F\u52A8 Codex CLI \u5931\u8D25: ${err.message}`));
+      });
+      child.on("close", async (code) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+        const wallDurationMs = Date.now() - startedAt;
+        if (cancelled) {
+          const err2 = new Error("\u9F99\u5A18\u4EFB\u52A1\u5DF2\u88AB\u624B\u52A8\u53D6\u6D88");
+          err2.code = "CANCELLED";
+          err2.durationMs = wallDurationMs;
+          reject(err2);
+          return;
+        }
+        if (timedOut) {
+          const err2 = new Error(`\u9F99\u5A18\u4EFB\u52A1\u6267\u884C\u8D85\u65F6\uFF08\u8D85\u8FC7 ${Math.round(timeoutMs / 1e3)} \u79D2\uFF09`);
+          err2.code = "TIMEOUT";
+          err2.durationMs = wallDurationMs;
+          reject(err2);
+          return;
+        }
+        const parsed = parseCodexJsonlOutput(stdout);
+        if (code === 0 && parsed.text) {
+          const diffSummary = isReadOnly ? "" : await getGitDiffSummary3(workDir);
+          resolve({
+            text: parsed.text,
+            model: displayModel,
+            usage: parsed.usage,
+            durationMs: wallDurationMs,
+            diffSummary
+          });
+          return;
+        }
+        const errorMsg = parsed.errorMsg || stderr.trim().slice(-500) || stdout.trim().slice(-500) || `Codex CLI \u5F02\u5E38\u9000\u51FA (exit code ${code})`;
+        const err = new Error(errorMsg);
+        err.durationMs = wallDurationMs;
+        err.model = displayModel;
+        err.usage = parsed.usage;
+        reject(err);
+      });
+      try {
+        child.stdin.end(finalPrompt, "utf8");
+      } catch {
+      }
+    });
+  }
+};
+
 // src/server/runner.mjs
 function makePreview(text, maxLen = 1600) {
   const s = String(text || "").trim();
@@ -22777,7 +23842,9 @@ var TaskRunner = class {
     this.adapters = {
       "deepseek-api": DeepSeekDirectApiAdapter,
       "claude-cli": ClaudeCliAdapter,
-      dsh: DshAdapter
+      dsh: DshAdapter,
+      "codex-cli": CodexCliAdapter,
+      "agy-claude": AgyClaudeAdapter
     };
   }
   getAdapter(engineName) {
@@ -22800,10 +23867,20 @@ var TaskRunner = class {
     const adapter = this.getAdapter(engineName);
     return adapter.checkHealth(this.store);
   }
+  async checkAllHealth() {
+    const [deepseek, astra, claude] = await Promise.all([
+      this.checkHealth(),
+      CodexCliAdapter.checkHealth(this.store),
+      AgyClaudeAdapter.checkHealth(this.store)
+    ]);
+    return { deepseek, astra, claude };
+  }
   async runDeepSeekTask({
     title,
     prompt,
     cwd,
+    workspacePath,
+    sessionId = "",
     files = [],
     permissionMode,
     maxTurns,
@@ -22828,6 +23905,8 @@ var TaskRunner = class {
       title: title || makeSummary(prompt, 40) || "\u5927\u80A5\u9C7C\u53EA\u8BFB\u5206\u6790\u4EFB\u52A1",
       prompt,
       cwd: cwd || "",
+      workspacePath: workspacePath || cwd || "",
+      sessionId,
       permissionMode: requestedMode,
       status: "running"
     });
@@ -22892,7 +23971,17 @@ var TaskRunner = class {
       this.activeControllers.delete(record2.id);
     }
   }
-  async runDeepSeekBatch({ tasks, cwd, permissionMode, concurrency, timeoutMs, maxTurns, engine }) {
+  async runDeepSeekBatch({
+    tasks,
+    cwd,
+    workspacePath,
+    sessionId = "",
+    permissionMode,
+    concurrency,
+    timeoutMs,
+    maxTurns,
+    engine
+  }) {
     const cfg = this.store.getConfig();
     const limit = Math.max(1, Math.min(8, Number(concurrency) || cfg.maxConcurrency || 3));
     const batchId = `bat_${crypto2.randomBytes(3).toString("hex")}`;
@@ -22908,6 +23997,8 @@ var TaskRunner = class {
             title: item.title || `\u6279\u91CF\u4EFB\u52A1 #${idx + 1}`,
             prompt: item.prompt,
             cwd: item.cwd || cwd,
+            workspacePath: item.workspacePath || workspacePath || item.cwd || cwd,
+            sessionId,
             files: item.files || [],
             permissionMode: item.permissionMode || permissionMode || "read_only",
             maxTurns: item.maxTurns || maxTurns,
@@ -22941,24 +24032,246 @@ var TaskRunner = class {
       results
     };
   }
+  /**
+   * 🐉 龙娘 Astra（Codex CLI · 秘密武器）重度任务执行器
+   */
+  async runAstraTask({
+    title,
+    prompt,
+    cwd,
+    workspacePath,
+    sessionId = "",
+    permissionMode = "read_only",
+    modelOverride = "",
+    reasoningEffort = "",
+    timeoutMs
+  }) {
+    const cfg = this.store.getConfig();
+    const requestedMode = permissionMode || "read_only";
+    if (requestedMode === "controlled_edit" && !cfg.allowControlledEdit) {
+      throw new Error(
+        "\u5B89\u5168\u7B56\u7565\u9650\u5236\uFF1A\u5F53\u524D\u672A\u5F00\u542F\u3010\u53D7\u63A7\u7F16\u8F91\u6A21\u5F0F\u3011\u3002\u9F99\u5A18 Astra \u9ED8\u8BA4\u8FD0\u884C\u5728 read-only \u53EA\u8BFB\u6C99\u7BB1\uFF1B\u5982\u786E\u9700\u653E\u884C workspace-write\uFF0C\u8BF7\u5148\u5728\u63A7\u5236\u9762\u677F\u6216 router_set_policy \u4E2D\u5F00\u542F allowControlledEdit\u3002"
+      );
+    }
+    const codexMeta = readCodexPublicMeta();
+    const initialModel = String(modelOverride || cfg.astraModelOverride || codexMeta.model || "codex-default").trim();
+    const record2 = this.store.createTaskRecord({
+      engine: "codex_cli",
+      workerType: "astra_dragon",
+      model: initialModel,
+      title: title || makeSummary(prompt, 40) || "\u9F99\u5A18\u9AD8\u96BE\u5EA6\u653B\u575A\u4EFB\u52A1",
+      prompt,
+      cwd: cwd || "",
+      workspacePath: workspacePath || cwd || "",
+      sessionId,
+      permissionMode: requestedMode,
+      status: "running"
+    });
+    const controller = new AbortController();
+    this.activeControllers.set(record2.id, {
+      controller,
+      startedAt: Date.now(),
+      title: record2.title
+    });
+    try {
+      const result = await CodexCliAdapter.execute({
+        store: this.store,
+        prompt,
+        cwd,
+        permissionMode: requestedMode,
+        modelOverride: modelOverride || cfg.astraModelOverride || "",
+        reasoningEffort: reasoningEffort || cfg.astraReasoningEffort || "",
+        timeoutMs: timeoutMs || cfg.astraTimeoutMs || 3e5,
+        signal: controller.signal
+      });
+      const updated = this.store.updateTaskRecord(record2.id, {
+        status: "completed",
+        completedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        model: result.model || record2.model,
+        durationMs: result.durationMs,
+        usage: result.usage,
+        summary: makeSummary(result.text),
+        resultPreview: makePreview(result.text),
+        diffSummary: result.diffSummary || ""
+      });
+      return {
+        ok: true,
+        taskId: record2.id,
+        record: updated,
+        text: result.text,
+        model: result.model,
+        usage: result.usage,
+        durationMs: result.durationMs,
+        diffSummary: result.diffSummary || ""
+      };
+    } catch (err) {
+      const isCancelled = err?.code === "CANCELLED";
+      const updated = this.store.updateTaskRecord(record2.id, {
+        status: isCancelled ? "cancelled" : "failed",
+        completedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        durationMs: err?.durationMs ?? Date.now() - new Date(record2.createdAt).getTime(),
+        model: err?.model || record2.model,
+        usage: err?.usage || null,
+        error: err?.message || String(err),
+        summary: isCancelled ? "\u5DF2\u624B\u52A8\u53D6\u6D88" : `\u6267\u884C\u5931\u8D25: ${makeSummary(err?.message || String(err), 120)}`
+      });
+      return {
+        ok: false,
+        taskId: record2.id,
+        cancelled: isCancelled,
+        record: updated,
+        error: err?.message || String(err)
+      };
+    } finally {
+      this.activeControllers.delete(record2.id);
+    }
+  }
+  /**
+   * 📖 Claude 娘（AGY 原生通道 · 二次审核与细化备选）任务执行器
+   */
+  async runClaudeTask({
+    title,
+    prompt,
+    cwd,
+    workspacePath,
+    sessionId = "",
+    permissionMode = "read_only",
+    modelOverride = "",
+    timeoutMs
+  }) {
+    const cfg = this.store.getConfig();
+    const requestedMode = permissionMode || "read_only";
+    if (requestedMode === "controlled_edit" && !cfg.allowControlledEdit) {
+      throw new Error(
+        "\u5B89\u5168\u7B56\u7565\u9650\u5236\uFF1A\u5F53\u524D\u672A\u5F00\u542F\u3010\u53D7\u63A7\u7F16\u8F91\u6A21\u5F0F\u3011\u3002Claude \u5A18\u9ED8\u8BA4\u4EE5 plan \u53EA\u8BFB\u6A21\u5F0F\u6267\u884C\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\uFF1B\u5982\u786E\u9700\u653E\u884C accept-edits\uFF0C\u8BF7\u5148\u5F00\u542F allowControlledEdit\u3002"
+      );
+    }
+    const effectiveModel = String(modelOverride || cfg.claudeModel || "claude-sonnet-5-5-medium").trim();
+    const record2 = this.store.createTaskRecord({
+      engine: "agy_claude",
+      workerType: "claude_reviewer",
+      model: effectiveModel,
+      title: title || makeSummary(prompt, 40) || "Claude \u5A18\u4E8C\u6B21\u5BA1\u6838\u4EFB\u52A1",
+      prompt,
+      cwd: cwd || "",
+      workspacePath: workspacePath || cwd || "",
+      sessionId,
+      permissionMode: requestedMode,
+      status: "running"
+    });
+    const controller = new AbortController();
+    this.activeControllers.set(record2.id, {
+      controller,
+      startedAt: Date.now(),
+      title: record2.title
+    });
+    try {
+      const result = await AgyClaudeAdapter.execute({
+        store: this.store,
+        prompt,
+        cwd,
+        permissionMode: requestedMode,
+        modelOverride: effectiveModel,
+        timeoutMs: timeoutMs || cfg.claudeTimeoutMs || 18e4,
+        signal: controller.signal
+      });
+      const updated = this.store.updateTaskRecord(record2.id, {
+        status: "completed",
+        completedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        model: result.model || record2.model,
+        durationMs: result.durationMs,
+        usage: result.usage,
+        summary: makeSummary(result.text),
+        resultPreview: makePreview(result.text),
+        diffSummary: result.diffSummary || ""
+      });
+      return {
+        ok: true,
+        taskId: record2.id,
+        record: updated,
+        text: result.text,
+        model: result.model,
+        usage: result.usage,
+        durationMs: result.durationMs,
+        diffSummary: result.diffSummary || "",
+        sessionCleaned: Boolean(result.sessionCleaned)
+      };
+    } catch (err) {
+      const isCancelled = err?.code === "CANCELLED";
+      const updated = this.store.updateTaskRecord(record2.id, {
+        status: isCancelled ? "cancelled" : "failed",
+        completedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        durationMs: err?.durationMs ?? Date.now() - new Date(record2.createdAt).getTime(),
+        model: err?.model || record2.model,
+        usage: err?.usage || null,
+        error: err?.message || String(err),
+        summary: isCancelled ? "\u5DF2\u624B\u52A8\u53D6\u6D88" : `\u6267\u884C\u5931\u8D25: ${makeSummary(err?.message || String(err), 120)}`
+      });
+      return {
+        ok: false,
+        taskId: record2.id,
+        cancelled: isCancelled,
+        record: updated,
+        error: err?.message || String(err)
+      };
+    } finally {
+      this.activeControllers.delete(record2.id);
+    }
+  }
 };
 
 // src/server/index.mjs
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path5.dirname(__filename);
-var PLUGIN_ROOT = process.env.GEMINI_EMPIRE_PLUGIN_ROOT || (fs5.existsSync(path5.resolve(__dirname, "..", "plugin.json")) ? path5.resolve(__dirname, "..") : path5.resolve(__dirname, "..", ".."));
+var __dirname = path7.dirname(__filename);
+var PLUGIN_ROOT = process.env.GEMINI_EMPIRE_PLUGIN_ROOT || (fs7.existsSync(path7.resolve(__dirname, "..", "plugin.json")) ? path7.resolve(__dirname, "..") : path7.resolve(__dirname, "..", ".."));
 var DASHBOARD_URI = "ui://gemini-empire/dashboard.html";
+var SERVER_SESSION_ID = `ses_${crypto3.randomBytes(4).toString("hex")}`;
 var store = new Store();
 var runner = new TaskRunner(store);
 var cachedHealth = null;
-function buildDashboardState(limit = 60) {
+var cachedChannelsHealth = { deepseek: null, astra: null, claude: null };
+var activeWorkspace = normalizeWorkspacePath(process.cwd());
+var activeSessionId = SERVER_SESSION_ID;
+function touchScopeContext({ cwd, workspacePath, sessionId } = {}) {
+  const candidateWs = workspacePath || cwd;
+  if (candidateWs && String(candidateWs).trim()) {
+    const ws = normalizeWorkspacePath(candidateWs);
+    if (ws.workspaceKey) activeWorkspace = ws;
+  }
+  if (sessionId && String(sessionId).trim()) {
+    activeSessionId = String(sessionId).trim();
+  }
+  return {
+    workspacePath: activeWorkspace.workspacePath,
+    workspaceKey: activeWorkspace.workspaceKey,
+    workspaceName: activeWorkspace.workspaceName,
+    sessionId: activeSessionId
+  };
+}
+function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
   const config2 = store.getConfig();
-  const stats = store.getStats();
-  const tasks = store.listTasks({ limit });
   const activeTaskIds = runner.getActiveTaskIds();
+  const cacheSummary = store.pruneCache({ activeTaskIds });
+  const effectiveScope = ["workspace", "session", "all"].includes(scope) ? scope : config2.defaultStreamScope || "workspace";
+  const effectiveWorkspaceKey = workspaceKey || activeWorkspace.workspaceKey;
+  const stats = store.getStats({
+    scope: effectiveScope,
+    workspaceKey: effectiveWorkspaceKey,
+    sessionId: activeSessionId
+  });
+  const globalStats = store.getStats({ scope: "all" });
+  const tasks = store.listTasks({
+    limit,
+    scope: effectiveScope,
+    workspaceKey: effectiveWorkspaceKey,
+    sessionId: activeSessionId
+  });
+  const workspaces = store.listWorkspaces();
   const apiResolved = resolveDeepSeekApiConfig(store);
   const secretsSummary = store.getSafeSecretsSummary();
   const latestTaskSig = tasks[0] ? `${tasks[0].id}:${tasks[0].status}:${tasks[0].updatedAt}` : "empty";
+  const astraSig = cachedChannelsHealth.astra ? `${cachedChannelsHealth.astra.ok ? 1 : 0}:${cachedChannelsHealth.astra.model || ""}` : "none";
+  const claudeSig = cachedChannelsHealth.claude ? `${cachedChannelsHealth.claude.ok ? 1 : 0}:${cachedChannelsHealth.claude.quota?.claudeWeeklyPct ?? ""}` : "none";
   const revision = [
     config2.routingMode,
     config2.geminiSubagentTier,
@@ -22968,25 +24281,49 @@ function buildDashboardState(limit = 60) {
     config2.taskTimeoutMs,
     config2.maxTurns,
     config2.deepseekModelOverride || "",
+    config2.astraModelOverride || "",
+    config2.astraReasoningEffort || "",
+    config2.claudeModel || "",
+    config2.claudeAutoCleanSession ? 1 : 0,
+    config2.defaultStreamScope || "workspace",
+    config2.ledgerRetentionDays || 7,
+    config2.maxLedgerEntries || 100,
+    effectiveScope,
+    effectiveWorkspaceKey,
+    activeSessionId,
     stats.total,
     stats.running,
     stats.completed,
     stats.failed,
+    globalStats.total,
     activeTaskIds.join(","),
     latestTaskSig,
     apiResolved.source,
     apiResolved.maskedKey,
-    cachedHealth ? `${cachedHealth.ok ? 1 : 0}:${cachedHealth.version || ""}` : "none"
+    cachedHealth ? `${cachedHealth.ok ? 1 : 0}:${cachedHealth.version || ""}` : "none",
+    astraSig,
+    claudeSig
   ].join("|");
   return {
     generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     revision,
     config: config2,
     geminiTiers: Object.values(GEMINI_SUBAGENT_TIERS),
+    claudeModels: ALLOWED_AGY_CLAUDE_MODELS,
+    scopeInfo: {
+      scope: effectiveScope,
+      workspaceKey: effectiveWorkspaceKey,
+      workspacePath: activeWorkspace.workspacePath,
+      workspaceName: activeWorkspace.workspaceName,
+      sessionId: activeSessionId,
+      workspaces
+    },
     stats,
+    globalTotal: globalStats.total,
+    cacheSummary,
     activeTaskIds,
     health: cachedHealth,
-    // 仅暴露脱敏状态与来源，绝不传输明文 API Key
+    channelsHealth: cachedChannelsHealth,
     apiCredentials: {
       configured: apiResolved.configured,
       source: apiResolved.source,
@@ -23001,9 +24338,9 @@ function buildDashboardState(limit = 60) {
   };
 }
 function loadDashboardHtml() {
-  const htmlPath = process.env.GEMINI_EMPIRE_DASHBOARD_HTML || path5.join(PLUGIN_ROOT, "ui", "dist", "dashboard.html");
-  if (fs5.existsSync(htmlPath)) {
-    return fs5.readFileSync(htmlPath, "utf8");
+  const htmlPath = process.env.GEMINI_EMPIRE_DASHBOARD_HTML || path7.join(PLUGIN_ROOT, "ui", "dist", "dashboard.html");
+  if (fs7.existsSync(htmlPath)) {
+    return fs7.readFileSync(htmlPath, "utf8");
   }
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>\u732B\u732B\u5E1D\u56FD\u63A7\u5236\u53F0</title></head><body style="font-family:system-ui;padding:24px;"><h3>\u732B\u732B\u5E1D\u56FD\u63A7\u5236\u53F0\u5C1A\u672A\u6784\u5EFA</h3><p>\u8BF7\u8FD0\u884C <code>npm run build</code> \u751F\u6210 <code>ui/dist/dashboard.html</code>\u3002</p></body></html>`;
 }
@@ -23012,22 +24349,25 @@ function formatDuration(ms) {
   if (ms < 1e3) return `${ms}ms`;
   return `${(ms / 1e3).toFixed(1)}s`;
 }
-function formatTaskResultText(res, title) {
+function formatWorkerTaskResultText(res, title, { icon, label, heading }) {
   if (!res.ok) {
-    return `\u274C \u5927\u80A5\u9C7C\u4EFB\u52A1\u6267\u884C\u5931\u8D25\uFF08${title}\uFF09
+    return `\u274C ${label}\u4EFB\u52A1\u6267\u884C\u5931\u8D25\uFF08${title}\uFF09
 - \u4EFB\u52A1 ID: ${res.taskId || "N/A"}
 - \u9519\u8BEF\u539F\u56E0: ${res.error}`;
   }
   const u = res.usage || {};
   const tokenInfo = res.usage ? `Input ${u.inputTokens || 0} / Output ${u.outputTokens || 0} / Thinking ${u.thinkingTokens || 0}` : "N/A";
   const lines = [
-    `\u{1F40B} \u5927\u80A5\u9C7C\u5DF2\u5B8C\u6210\u4EFB\u52A1\uFF1A${title}`,
+    `${icon} ${label}\u5DF2\u5B8C\u6210\u4EFB\u52A1\uFF1A${title}`,
     `- \u4EFB\u52A1 ID: ${res.taskId} | \u6A21\u578B: ${res.model} | \u8017\u65F6: ${formatDuration(res.durationMs)} | Tokens: ${tokenInfo}`
   ];
+  if (res.sessionCleaned) {
+    lines.push("- \u4E34\u65F6\u4F1A\u8BDD\u6E05\u7406: \u2705 \u5DF2\u81EA\u52A8\u6E05\u7406\u4E34\u65F6 CLI \u5BF9\u8BDD\u8BB0\u5F55");
+  }
   if (res.permissionDenials && res.permissionDenials.length > 0) {
     lines.push(`- \u6C99\u7BB1\u62E6\u622A\u5199\u64CD\u4F5C\u6B21\u6570: ${res.permissionDenials.length}\uFF08\u5DF2\u6309\u53EA\u8BFB\u7B56\u7565\u62E6\u622A\uFF09`);
   }
-  lines.push("", "### \u5927\u80A5\u9C7C\u56DE\u62A5\uFF08\u5206\u6790\u4E0E\u4FEE\u6539\u5EFA\u8BAE\uFF09", res.text || "\uFF08\u65E0\u8F93\u51FA\u5185\u5BB9\uFF09");
+  lines.push("", `### ${heading}`, res.text || "\uFF08\u65E0\u8F93\u51FA\u5185\u5BB9\uFF09");
   if (res.diffSummary) {
     lines.push("", "### \u53D7\u63A7\u7F16\u8F91\u53D8\u66F4\u6458\u8981\uFF08\u8BF7\u541B\u4E3B\u590D\u6838\uFF09", "```text", res.diffSummary, "```");
   }
@@ -23035,14 +24375,14 @@ function formatTaskResultText(res, title) {
 }
 var server = new McpServer({
   name: "gemini-empire",
-  version: "1.1.0"
+  version: "1.2.0"
 });
 server.registerResource(
   "gemini-empire-dashboard",
   DASHBOARD_URI,
   {
     title: "\u732B\u732B\u5E1D\u56FD \xB7 Gemini \u591A\u667A\u80FD\u4F53\u63A7\u5236\u53F0",
-    description: "\u5B9E\u65F6\u67E5\u770B\u57FA\u7C73\u5976\u541B\u4E3B\u3001\u5C0F\u57FA\u7C73\u5976\uFF08Gemini\uFF09\u4E0E\u5927\u80A5\u9C7C\uFF08DeepSeek\uFF09\u4EFB\u52A1\u5206\u53D1\u72B6\u6001\u3001BYOK \u51ED\u8BC1\u914D\u7F6E\u4E0E\u6A21\u5F0F\u5207\u6362",
+    description: "\u5B9E\u65F6\u67E5\u770B\u57FA\u7C73\u5976\u541B\u4E3B\u3001\u5C0F\u57FA\u7C73\u5976\uFF08Gemini\uFF09\u3001\u5927\u80A5\u9C7C\uFF08DeepSeek\uFF09\u3001\u9F99\u5A18 Astra\uFF08Codex \u79D8\u5BC6\u6B66\u5668\uFF09\u4E0E Claude \u5A18\uFF08AGY \u4E8C\u6B21\u5BA1\u6838\uFF09\u4EFB\u52A1\u5206\u53D1\u72B6\u6001\u4E0E\u7F13\u5B58\u6E05\u7406",
     mimeType: "text/html;profile=mcp-app",
     _meta: {
       ui: {
@@ -23064,9 +24404,10 @@ server.registerTool(
   "open_router_dashboard",
   {
     title: "\u732B\u732B\u5E1D\u56FD\u63A7\u5236\u53F0",
-    description: "\u6253\u5F00\u6216\u5237\u65B0\u732B\u732B\u5E1D\u56FD\uFF08Gemini Empire\uFF09\u591A\u667A\u80FD\u4F53\u53EF\u89C6\u5316\u63A7\u5236\u9762\u677F\uFF0C\u5C55\u793A\u57FA\u7C73\u5976\u541B\u4E3B\u3001\u5C0F\u57FA\u7C73\u5976\uFF08Gemini\uFF09\u4E0E\u5927\u80A5\u9C7C\uFF08DeepSeek\uFF09\u7684\u4EFB\u52A1\u5206\u53D1\u5360\u6BD4\u3001BYOK API \u51ED\u8BC1\u8BBE\u7F6E\u3001\u5B9E\u65F6\u961F\u5217\u4E0E\u8DEF\u7531\u6A21\u5F0F\u5F00\u5173\u3002",
+    description: "\u6253\u5F00\u6216\u5237\u65B0\u732B\u732B\u5E1D\u56FD\uFF08Gemini Empire\uFF09\u591A\u667A\u80FD\u4F53\u53EF\u89C6\u5316\u63A7\u5236\u9762\u677F\uFF0C\u5C55\u793A\u57FA\u7C73\u5976\u541B\u4E3B\u3001\u5C0F\u57FA\u7C73\u5976\u3001\u5927\u80A5\u9C7C\u3001\u9F99\u5A18 Astra \u4E0E Claude \u5A18\u7684\u4EFB\u52A1\u5206\u53D1\u72B6\u6001\u3001\u5B9E\u65F6\u961F\u5217\u3001\u9879\u76EE\u9694\u79BB\u89C6\u56FE\u4E0E\u8DEF\u7531\u5F00\u5173\u3002",
     inputSchema: {
-      limit: external_exports.number().int().min(10).max(200).optional().describe("\u52A0\u8F7D\u7684\u5386\u53F2\u4EFB\u52A1\u6761\u6570\uFF0C\u9ED8\u8BA4 60")
+      limit: external_exports.number().int().min(10).max(200).optional().describe("\u52A0\u8F7D\u7684\u5386\u53F2\u4EFB\u52A1\u6761\u6570\uFF0C\u9ED8\u8BA4 60"),
+      cwd: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5DE5\u4F5C\u533A\u76EE\u5F55\u8DEF\u5F84\uFF0C\u7528\u4E8E\u9501\u5B9A\u201C\u5F53\u524D\u9879\u76EE\u201D\u594F\u6298\u89C6\u56FE")
     },
     _meta: {
       ui: {
@@ -23080,16 +24421,23 @@ server.registerTool(
       }
     }
   },
-  async ({ limit } = {}) => {
-    cachedHealth = await runner.checkHealth();
-    const state = buildDashboardState(limit || 60);
+  async ({ limit, cwd } = {}) => {
+    if (cwd) touchScopeContext({ cwd });
+    cachedChannelsHealth = await runner.checkAllHealth();
+    cachedHealth = cachedChannelsHealth.deepseek;
+    const state = buildDashboardState({ limit: limit || 60 });
     const s = state.stats;
+    const astraH = cachedChannelsHealth.astra;
+    const claudeH = cachedChannelsHealth.claude;
+    const claudeQuotaTxt = claudeH?.quota?.claudeWeeklyPct != null ? ` (\u5468\u4F59 ${claudeH.quota.claudeWeeklyPct}% / 5h\u4F59 ${claudeH.quota.claudeFiveHourPct ?? "?"}%)` : "";
     const summary = [
-      `\u{1F451} \u732B\u732B\u5E1D\u56FD\u63A7\u5236\u53F0\u5DF2\u5C31\u7EEA`,
-      `- \u5F53\u524D\u8DEF\u7531\u6A21\u5F0F: ${state.config.routingMode} | \u9ED8\u8BA4\u6743\u9650: ${state.config.defaultPermissionMode} | \u5E76\u53D1\u4E0A\u9650: ${state.config.maxConcurrency}`,
-      `- \u4EFB\u52A1\u7EDF\u8BA1: \u603B\u8BA1 ${s.total}\uFF08\u8FD0\u884C\u4E2D ${s.running} / \u6210\u529F\u7387 ${s.successRate}%\uFF09`,
-      `- \u6210\u5458\u6218\u7EE9: \u5C0F\u57FA\u7C73\u5976(Gemini) ${s.byWorker.little_gemini} \u6B21 | \u5927\u80A5\u9C7C(DeepSeek) ${s.byWorker.fat_fish} \u6B21 | \u540C\u7EA7\u9AD8\u914D\u590D\u6838 ${s.byWorker.monarch_peer} \u6B21`,
-      `- \u5927\u80A5\u9C7C\u901A\u9053 (${state.config.deepseekEngine}): ${cachedHealth?.ok ? `\u2705 \u5728\u7EBF (${cachedHealth.version})` : `\u26A0\uFE0F ${cachedHealth?.message || "\u5C1A\u672A\u914D\u7F6E\u7528\u6237 API \u51ED\u8BC1"}`}`
+      `\u{1F451} \u732B\u732B\u5E1D\u56FD\u63A7\u5236\u53F0\u5DF2\u5C31\u7EEA\uFF08\u89C6\u56FE: ${state.scopeInfo.scope} \xB7 \u9879\u76EE: ${state.scopeInfo.workspaceName || "\u5168\u90E8"}\uFF09`,
+      `- \u5F53\u524D\u8DEF\u7531\u6A21\u5F0F: ${state.config.routingMode} | \u672C\u5BB6\u6863\u4F4D: ${state.config.geminiSubagentTier} | \u5E76\u53D1\u4E0A\u9650: ${state.config.maxConcurrency}`,
+      `- \u5F53\u524D\u89C6\u56FE\u6218\u7EE9: \u603B\u8BA1 ${s.total}\uFF08\u8FD0\u884C\u4E2D ${s.running} / \u6210\u529F\u7387 ${s.successRate}%\uFF09`,
+      `- \u6210\u5458\u8BA1\u6570: \u5C0F\u57FA\u7C73\u5976 ${s.byWorker.little_gemini} | \u5927\u80A5\u9C7C ${s.byWorker.fat_fish} | \u9F99\u5A18 ${s.byWorker.astra_dragon} | Claude\u5A18 ${s.byWorker.claude_reviewer} | \u540C\u7EA7\u590D\u6838 ${s.byWorker.monarch_peer}`,
+      `- \u5927\u80A5\u9C7C (${state.config.deepseekEngine}): ${cachedHealth?.ok ? `\u2705 \u5728\u7EBF (${cachedHealth.version})` : `\u26A0\uFE0F ${cachedHealth?.message || "\u5C1A\u672A\u914D\u7F6E API \u51ED\u8BC1"}`}`,
+      `- \u9F99\u5A18 Astra (Codex \xB7 \u79D8\u5BC6\u6B66\u5668): ${astraH?.ok ? `\u2705 \u5C31\u7EEA (${astraH.model || astraH.version})` : `\u26A0\uFE0F ${astraH?.message || "\u672A\u68C0\u6D4B\u5230 Codex CLI"}`}`,
+      `- Claude \u5A18 (AGY \xB7 \u4E8C\u6B21\u5BA1\u6838): ${claudeH?.ok ? `\u2705 \u5C31\u7EEA (${claudeH.model})${claudeQuotaTxt}` : `\u26A0\uFE0F ${claudeH?.message || "\u672A\u68C0\u6D4B\u5230 AGY CLI"}`}`
     ].join("\n");
     return {
       content: [{ type: "text", text: summary }],
@@ -23101,7 +24449,7 @@ server.registerTool(
   "router_get_status",
   {
     title: "\u83B7\u53D6\u591A\u667A\u80FD\u4F53\u8DEF\u7531\u72B6\u6001\u4E0E\u5EFA\u8BAE",
-    description: "\u67E5\u8BE2\u732B\u732B\u5E1D\u56FD\u5F53\u524D\u8DEF\u7531\u6A21\u5F0F\u3001\u7EDF\u8BA1\u6570\u636E\uFF0C\u5E76\u9488\u5BF9\u6307\u5B9A\u4EFB\u52A1\u7C7B\u578B\u7ED9\u51FA\u6700\u4F18\u6D3E\u53D1\u76EE\u6807\u5EFA\u8BAE\uFF08\u5C0F\u57FA\u7C73\u5976 Gemini vs \u5927\u80A5\u9C7C DeepSeek vs \u541B\u4E3B\u540C\u7EA7\u6A21\u578B\uFF09\u3002",
+    description: "\u67E5\u8BE2\u732B\u732B\u5E1D\u56FD\u5F53\u524D\u8DEF\u7531\u6A21\u5F0F\u3001\u7EDF\u8BA1\u6570\u636E\uFF0C\u5E76\u9488\u5BF9\u6307\u5B9A\u4EFB\u52A1\u7C7B\u578B\u7ED9\u51FA\u6700\u4F18\u6D3E\u53D1\u76EE\u6807\u5EFA\u8BAE\uFF08\u5C0F\u57FA\u7C73\u5976 Gemini / \u5927\u80A5\u9C7C DeepSeek / Claude \u5A18\u4E8C\u6B21\u5BA1\u6838 / \u9F99\u5A18 Astra \u79D8\u5BC6\u6B66\u5668 / \u541B\u4E3B\u540C\u7EA7\uFF09\u3002",
     inputSchema: {
       taskKind: external_exports.enum([
         "quick_lookup",
@@ -23109,7 +24457,9 @@ server.registerTool(
         "batch_research",
         "local_edit_and_test",
         "modular_dev",
-        "code_review_or_edit"
+        "code_review_or_edit",
+        "extreme_dev_or_modeling",
+        "secondary_review_or_refine"
       ]).optional().describe("\u5373\u5C06\u6267\u884C\u7684\u4EFB\u52A1\u7C7B\u578B"),
       batchSize: external_exports.number().int().min(1).max(50).optional().describe("\u5B50\u4EFB\u52A1\u6570\u91CF\uFF0C\u9ED8\u8BA4\u4E3A 1"),
       quotaPressure: external_exports.enum(["normal", "high", "exhausted"]).optional().describe("\u5F53\u524D\u611F\u77E5\u5230\u7684\u672C\u5BB6\u989D\u5EA6\u538B\u529B\uFF08normal/high/exhausted\uFF09")
@@ -23117,14 +24467,20 @@ server.registerTool(
   },
   async ({ taskKind = "read_analyze", batchSize = 1, quotaPressure = "normal" } = {}) => {
     const config2 = store.getConfig();
-    const stats = store.getStats();
+    const stats = store.getStats({
+      scope: config2.defaultStreamScope || "workspace",
+      workspaceKey: activeWorkspace.workspaceKey,
+      sessionId: activeSessionId
+    });
     const apiResolved = resolveDeepSeekApiConfig(store);
     const recommendation = recommendRoute({
       config: config2,
       taskKind,
       batchSize,
       quotaPressure,
-      hasByokConfigured: apiResolved.configured
+      hasByokConfigured: apiResolved.configured,
+      hasCodexAvailable: cachedChannelsHealth.astra ? cachedChannelsHealth.astra.ok : true,
+      hasClaudeAvailable: cachedChannelsHealth.claude ? cachedChannelsHealth.claude.ok : true
     });
     const payload = { config: config2, stats, recommendation };
     const text = [
@@ -23132,7 +24488,7 @@ server.registerTool(
       `- \u63A8\u8350\u65B9\u5F0F: ${recommendation.recommendedTool}`,
       `- \u6743\u9650\u8FB9\u754C: ${recommendation.permissionMode}`,
       `- \u51B3\u7B56\u4F9D\u636E: ${recommendation.reason}`,
-      `- \u5F53\u524D\u6A21\u5F0F: ${config2.routingMode} | \u603B\u8BA1\u5206\u53D1 ${stats.total} \u6B21\uFF08\u5C0F\u57FA\u7C73\u5976 ${stats.byWorker.little_gemini} / \u5927\u80A5\u9C7C ${stats.byWorker.fat_fish}\uFF09`
+      `- \u5F53\u524D\u6A21\u5F0F: ${config2.routingMode} | \u5F53\u524D\u9879\u76EE\u5206\u53D1 ${stats.total} \u6B21\uFF08\u5C0F\u57FA\u7C73\u5976 ${stats.byWorker.little_gemini} / \u5927\u80A5\u9C7C ${stats.byWorker.fat_fish} / \u9F99\u5A18 ${stats.byWorker.astra_dragon} / Claude\u5A18 ${stats.byWorker.claude_reviewer}\uFF09`
     ].join("\n");
     return {
       content: [{ type: "text", text }],
@@ -23144,10 +24500,10 @@ server.registerTool(
   "router_set_policy",
   {
     title: "\u8C03\u6574\u591A\u667A\u80FD\u4F53\u8DEF\u7531\u7B56\u7565",
-    description: "\u4FEE\u6539\u732B\u732B\u5E1D\u56FD\u8DEF\u7531\u6A21\u5F0F\uFF08auto / gemini_first / eco_deepseek\uFF09\u3001\u5916\u90E8\u5F15\u64CE\u901A\u9053\u3001\u5E76\u53D1\u4E0A\u9650\u3001\u8D85\u65F6\u3001\u9ED8\u8BA4\u6743\u9650\u6216\u53D7\u63A7\u7F16\u8F91\u5B89\u5168\u9501\u3002",
+    description: "\u4FEE\u6539\u732B\u732B\u5E1D\u56FD\u8DEF\u7531\u6A21\u5F0F\u3001\u672C\u5BB6\u6863\u4F4D\u3001\u5927\u80A5\u9C7C/\u9F99\u5A18/Claude \u5A18\u53C2\u6570\u3001\u5B89\u5168\u9501\u3001\u9ED8\u8BA4\u89C6\u56FE\u4F5C\u7528\u57DF\u6216\u7F13\u5B58\u4FDD\u7559\u5929\u6570\u3002",
     inputSchema: {
       routingMode: external_exports.enum(["auto", "gemini_first", "eco_deepseek"]).optional(),
-      geminiSubagentTier: external_exports.enum(["hydrogen", "flash_lite", "pro", "monarch_inherit"]).optional(),
+      geminiSubagentTier: external_exports.enum(["helium", "hydrogen", "flash_lite", "carbon", "pro", "monarch_inherit"]).optional(),
       defaultPermissionMode: external_exports.enum(["read_only", "controlled_edit"]).optional(),
       allowControlledEdit: external_exports.boolean().optional(),
       maxConcurrency: external_exports.number().int().min(1).max(8).optional(),
@@ -23155,6 +24511,15 @@ server.registerTool(
       maxTurns: external_exports.number().int().min(1).max(20).optional(),
       deepseekEngine: external_exports.enum(["deepseek-api", "claude-cli", "dsh"]).optional(),
       deepseekModelOverride: external_exports.string().optional(),
+      astraModelOverride: external_exports.string().optional(),
+      astraReasoningEffort: external_exports.enum(["low", "medium", "high", "xhigh"]).optional(),
+      astraTimeoutMs: external_exports.number().int().min(3e4).max(6e5).optional(),
+      claudeModel: external_exports.enum(ALLOWED_AGY_CLAUDE_MODELS).optional(),
+      claudeTimeoutMs: external_exports.number().int().min(3e4).max(6e5).optional(),
+      claudeAutoCleanSession: external_exports.boolean().optional(),
+      defaultStreamScope: external_exports.enum(["workspace", "session", "all"]).optional(),
+      ledgerRetentionDays: external_exports.number().int().min(1).max(90).optional(),
+      maxLedgerEntries: external_exports.number().int().min(20).max(500).optional(),
       quotaPolicy: external_exports.object({
         enabled: external_exports.boolean().optional(),
         switchToDeepSeekBelowPct: external_exports.number().min(0).max(100).optional(),
@@ -23168,7 +24533,7 @@ server.registerTool(
       content: [
         {
           type: "text",
-          text: `\u2705 \u732B\u732B\u5E1D\u56FD\u8DEF\u7531\u7B56\u7565\u5DF2\u66F4\u65B0\uFF1A\u6A21\u5F0F=${updated.routingMode}\uFF0C\u5927\u80A5\u9C7C\u5F15\u64CE=${updated.deepseekEngine}\uFF0C\u53D7\u63A7\u7F16\u8F91\u9501=${updated.allowControlledEdit ? "\u5DF2\u653E\u884C" : "\u5DF2\u9501\u5B9A(\u4EC5\u53EA\u8BFB)"}\uFF0C\u5E76\u53D1\u4E0A\u9650=${updated.maxConcurrency}\u3002`
+          text: `\u2705 \u732B\u732B\u5E1D\u56FD\u5F8B\u6CD5\u5DF2\u66F4\u65B0\uFF1A\u6A21\u5F0F=${updated.routingMode}\uFF0C\u672C\u5BB6\u6863\u4F4D=${updated.geminiSubagentTier}\uFF0CClaude\u6A21\u578B=${updated.claudeModel}\uFF0C\u53D7\u63A7\u7F16\u8F91\u9501=${updated.allowControlledEdit ? "\u5DF2\u653E\u884C" : "\u5DF2\u9501\u5B9A(\u4EC5\u53EA\u8BFB)"}\uFF0C\u594F\u6298\u9ED8\u8BA4\u89C6\u56FE=${updated.defaultStreamScope}\uFF08\u4FDD\u7559 ${updated.ledgerRetentionDays} \u5929 / ${updated.maxLedgerEntries} \u6761\uFF09\u3002`
         }
       ],
       structuredContent: { config: updated }
@@ -23184,6 +24549,7 @@ server.registerTool(
       title: external_exports.string().min(1).max(120).describe("\u7B80\u77ED\u4EFB\u52A1\u6807\u9898"),
       prompt: external_exports.string().min(1).describe("\u660E\u786E\u7684\u4EFB\u52A1\u63CF\u8FF0\u3001\u9700\u8981\u9605\u8BFB\u7684\u6587\u4EF6/\u76EE\u5F55\u4E0E\u671F\u671B\u8F93\u51FA\u683C\u5F0F"),
       cwd: external_exports.string().optional().describe("\u5DE5\u4F5C\u533A\u76EE\u5F55\u7EDD\u5BF9\u8DEF\u5F84"),
+      sessionId: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5BF9\u8BDD/\u4F1A\u8BDD\u6807\u8BC6"),
       files: external_exports.array(external_exports.string()).max(10).optional().describe("\u53EF\u9009\uFF1A\u4F7F\u7528 deepseek-api \u76F4\u8FDE\u901A\u9053\u65F6\u5B89\u5168\u53EA\u8BFB\u9644\u5E26\u7684\u76F8\u5BF9\u6216\u7EDD\u5BF9\u6587\u4EF6\u8DEF\u5F84"),
       engine: external_exports.enum(["deepseek-api", "claude-cli", "dsh"]).optional().describe("\u53EF\u9009\uFF1A\u5355\u6B21\u8986\u76D6\u5927\u80A5\u9C7C\u5F15\u64CE"),
       permissionMode: external_exports.enum(["read_only", "controlled_edit"]).optional().describe("\u9ED8\u8BA4 read_only\uFF08\u4E25\u7981\u5199\u6587\u4EF6\uFF09"),
@@ -23191,12 +24557,15 @@ server.registerTool(
       timeoutMs: external_exports.number().int().min(15e3).max(6e5).optional().describe("\u8D85\u65F6\u65F6\u95F4\uFF08\u6BEB\u79D2\uFF09")
     }
   },
-  async ({ title, prompt, cwd, files, engine, permissionMode, maxTurns, timeoutMs }) => {
+  async ({ title, prompt, cwd, sessionId, files, engine, permissionMode, maxTurns, timeoutMs }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
     try {
       const res = await runner.runDeepSeekTask({
         title,
         prompt,
-        cwd,
+        cwd: cwd || scopeCtx.workspacePath,
+        workspacePath: scopeCtx.workspacePath,
+        sessionId: scopeCtx.sessionId,
         files,
         engine,
         permissionMode,
@@ -23204,7 +24573,16 @@ server.registerTool(
         timeoutMs
       });
       return {
-        content: [{ type: "text", text: formatTaskResultText(res, title) }],
+        content: [
+          {
+            type: "text",
+            text: formatWorkerTaskResultText(res, title, {
+              icon: "\u{1F40B}",
+              label: "\u5927\u80A5\u9C7C",
+              heading: "\u5927\u80A5\u9C7C\u56DE\u62A5\uFF08\u5206\u6790\u4E0E\u4FEE\u6539\u5EFA\u8BAE\uFF09"
+            })
+          }
+        ],
         structuredContent: res,
         isError: !res.ok
       };
@@ -23231,16 +24609,20 @@ server.registerTool(
         })
       ).min(1).max(12).describe("\u8981\u5E76\u884C\u6267\u884C\u7684\u5B50\u4EFB\u52A1\u5217\u8868\uFF081~12 \u9879\uFF09"),
       cwd: external_exports.string().optional().describe("\u9ED8\u8BA4\u5DE5\u4F5C\u533A\u7EDD\u5BF9\u8DEF\u5F84"),
+      sessionId: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5BF9\u8BDD/\u4F1A\u8BDD\u6807\u8BC6"),
       engine: external_exports.enum(["deepseek-api", "claude-cli", "dsh"]).optional().describe("\u53EF\u9009\uFF0C\u8986\u76D6\u6279\u6B21\u5F15\u64CE"),
       concurrency: external_exports.number().int().min(1).max(6).optional().describe("\u5E76\u53D1\u6570\u4E0A\u9650"),
       timeoutMs: external_exports.number().int().min(15e3).max(6e5).optional().describe("\u5355\u4E2A\u5B50\u4EFB\u52A1\u8D85\u65F6\uFF08\u6BEB\u79D2\uFF09"),
       maxTurns: external_exports.number().int().min(1).max(15).optional().describe("\u5355\u4E2A\u5B50\u4EFB\u52A1\u6700\u5927\u8F6E\u6B21")
     }
   },
-  async ({ tasks, cwd, engine, concurrency, timeoutMs, maxTurns }) => {
+  async ({ tasks, cwd, sessionId, engine, concurrency, timeoutMs, maxTurns }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
     const batch = await runner.runDeepSeekBatch({
       tasks,
-      cwd,
+      cwd: cwd || scopeCtx.workspacePath,
+      workspacePath: scopeCtx.workspacePath,
+      sessionId: scopeCtx.sessionId,
       engine,
       permissionMode: "read_only",
       concurrency,
@@ -23274,23 +24656,139 @@ server.registerTool(
   }
 );
 server.registerTool(
+  "delegate_astra",
+  {
+    title: "\u53EC\u5524\u9F99\u5A18 Astra (Codex \xB7 \u79D8\u5BC6\u6B66\u5668)",
+    description: "\u3010\u6781\u5176\u9AD8\u95E8\u69DB \xB7 \u79D8\u5BC6\u6B66\u5668\u3011\u4EC5\u5728\u6781\u5176\u590D\u6742\u7684\u91CD\u5EA6\u5F00\u53D1\u3001\u7269\u7406/\u6570\u5B66\u5EFA\u6A21\u3001\u6838\u5FC3\u7B97\u6CD5\u653B\u5173\u6216\u8DE8\u5B50\u7CFB\u7EDF\u786C\u6838\u6392\u9519\u65F6\u8C03\u7528\u672C\u5730 Codex CLI\uFF08\u9ED8\u8BA4\u6CBF\u7528 ~/.codex/config.toml \u6240\u914D\u6A21\u578B\uFF0C\u8DF3\u8FC7\u5197\u4F59\u684C\u9762 MCP \u5E76\u542F\u7528 --ephemeral \u96F6\u843D\u76D8\uFF09\u3002\u5E38\u89C4\u5F00\u53D1\u3001\u666E\u901A\u8C03\u7814\u4E0E\u5C0F\u4FEE\u5C0F\u8865\u4E25\u7981\u8C03\u7528\u6B64\u5DE5\u5177\uFF01",
+    inputSchema: {
+      title: external_exports.string().min(1).max(120).describe("\u9AD8\u96BE\u5EA6\u653B\u575A\u4EFB\u52A1\u6807\u9898"),
+      prompt: external_exports.string().min(1).describe("\u6E05\u6670\u5B8C\u6574\u7684\u5DE5\u7A0B/\u5EFA\u6A21\u80CC\u666F\u3001\u76EE\u6807\u8FB9\u754C\u3001\u8F93\u5165\u6587\u4EF6\u4E0E\u671F\u671B\u4EA4\u4ED8\u7269"),
+      cwd: external_exports.string().optional().describe("\u5DE5\u4F5C\u533A\u76EE\u5F55\u7EDD\u5BF9\u8DEF\u5F84"),
+      sessionId: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5BF9\u8BDD/\u4F1A\u8BDD\u6807\u8BC6"),
+      permissionMode: external_exports.enum(["read_only", "controlled_edit"]).optional().describe("\u9ED8\u8BA4 read_only\uFF08\u53EA\u8BFB\u6C99\u7BB1\uFF09\uFF1Bcontrolled_edit \u9700\u5148\u89E3\u9501 allowControlledEdit"),
+      model: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5355\u6B21\u8986\u76D6 Codex \u6A21\u578B\u540D\uFF0C\u7559\u7A7A\u6CBF\u7528\u672C\u673A Codex \u914D\u7F6E"),
+      reasoningEffort: external_exports.enum(["low", "medium", "high", "xhigh"]).optional().describe("\u53EF\u9009\uFF1A\u63A8\u7406\u5F3A\u5EA6\uFF08\u9ED8\u8BA4\u6CBF\u7528\u914D\u7F6E\u6216 high\uFF09"),
+      timeoutMs: external_exports.number().int().min(3e4).max(6e5).optional().describe("\u8D85\u65F6\u65F6\u95F4\uFF08\u6BEB\u79D2\uFF0C\u9ED8\u8BA4 300000\uFF09")
+    }
+  },
+  async ({ title, prompt, cwd, sessionId, permissionMode, model, reasoningEffort, timeoutMs }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
+    try {
+      const res = await runner.runAstraTask({
+        title,
+        prompt,
+        cwd: cwd || scopeCtx.workspacePath,
+        workspacePath: scopeCtx.workspacePath,
+        sessionId: scopeCtx.sessionId,
+        permissionMode: permissionMode || "read_only",
+        modelOverride: model || "",
+        reasoningEffort: reasoningEffort || "",
+        timeoutMs
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: formatWorkerTaskResultText(res, title, {
+              icon: "\u{1F409}",
+              label: "\u9F99\u5A18 Astra (Codex)",
+              heading: "\u9F99\u5A18 Astra \u653B\u575A\u56DE\u62A5\uFF08\u8BF7\u541B\u4E3B\u7EC8\u5BA1\uFF09"
+            })
+          }
+        ],
+        structuredContent: res,
+        isError: !res.ok
+      };
+    } catch (err) {
+      return {
+        content: [{ type: "text", text: `\u26A0\uFE0F \u9F99\u5A18\u53EC\u5524\u88AB\u7B56\u7565\u62E6\u622A\uFF1A${err.message}` }],
+        isError: true
+      };
+    }
+  }
+);
+server.registerTool(
+  "delegate_claude",
+  {
+    title: "\u6D3E\u53D1\u4EFB\u52A1\u7ED9 Claude \u5A18 (AGY \u539F\u751F \xB7 \u4E8C\u6B21\u5BA1\u6838/\u7EC6\u5316)",
+    description: "\u8C03\u7528 Antigravity CLI (agy) \u5185\u7F6E\u7684 Claude 5.5 \u72EC\u7ACB\u989D\u5EA6\uFF0C\u9762\u5411\u67B6\u6784/\u4EE3\u7801\u4E8C\u6B21\u5BA1\u6838\u3001\u65B9\u6848\u7EC6\u5316\u3001\u8FB9\u754C\u6311\u523A\u4E0E\u4E25\u8C28\u8BBE\u8BA1\u590D\u76D8\u3002\u9ED8\u8BA4\u4F7F\u7528 plan \u53EA\u8BFB\u6A21\u5F0F\u5E76\u5728\u5B8C\u6210\u540E\u81EA\u52A8\u6E05\u7406\u4E34\u65F6 CLI \u5BF9\u8BDD\uFF08\u96F6\u5386\u53F2\u6C61\u67D3\uFF09\uFF1B\u56E0\u5355\u6B21\u8C03\u7528\u5E26\u5B8C\u6574\u5168\u5C40\u4E0A\u4E0B\u6587\u57FA\u7EBF\uFF0C\u4E0D\u5EFA\u8BAE\u7528\u4E8E\u9AD8\u9891\u7410\u788E\u67E5\u6587\u4EF6\u3002",
+    inputSchema: {
+      title: external_exports.string().min(1).max(120).describe("\u5BA1\u6838/\u7EC6\u5316\u4EFB\u52A1\u6807\u9898"),
+      prompt: external_exports.string().min(1).describe("\u5F85\u5BA1\u6838\u65B9\u6848/\u4EE3\u7801\u53D8\u66F4\u4E0A\u4E0B\u6587\u3001\u68C0\u67E5\u91CD\u70B9\u4E0E\u671F\u671B\u7EC6\u5316\u8F93\u51FA"),
+      cwd: external_exports.string().optional().describe("\u5DE5\u4F5C\u533A\u76EE\u5F55\u7EDD\u5BF9\u8DEF\u5F84"),
+      sessionId: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5BF9\u8BDD/\u4F1A\u8BDD\u6807\u8BC6"),
+      model: external_exports.enum(ALLOWED_AGY_CLAUDE_MODELS).optional().describe("\u53EF\u9009\uFF1A\u6307\u5B9A Claude \u6A21\u578B\uFF08\u9ED8\u8BA4 claude-sonnet-5-5-medium\uFF1B\u6DF1\u5EA6\u67B6\u6784\u5BA1\u6838\u53EF\u9009 claude-opus-5-5-medium\uFF09"),
+      permissionMode: external_exports.enum(["read_only", "controlled_edit"]).optional().describe("\u9ED8\u8BA4 read_only\uFF08plan \u53EA\u8BFB\u5BA1\u6838\uFF09\uFF1Bcontrolled_edit \u9700\u89E3\u9501\u5B89\u5168\u9501"),
+      timeoutMs: external_exports.number().int().min(3e4).max(6e5).optional().describe("\u8D85\u65F6\u65F6\u95F4\uFF08\u6BEB\u79D2\uFF0C\u9ED8\u8BA4 180000\uFF09")
+    }
+  },
+  async ({ title, prompt, cwd, sessionId, model, permissionMode, timeoutMs }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
+    try {
+      const res = await runner.runClaudeTask({
+        title,
+        prompt,
+        cwd: cwd || scopeCtx.workspacePath,
+        workspacePath: scopeCtx.workspacePath,
+        sessionId: scopeCtx.sessionId,
+        permissionMode: permissionMode || "read_only",
+        modelOverride: model || "",
+        timeoutMs
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text: formatWorkerTaskResultText(res, title, {
+              icon: "\u{1F4D6}",
+              label: "Claude \u5A18 (AGY)",
+              heading: "Claude \u5A18\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\u610F\u89C1"
+            })
+          }
+        ],
+        structuredContent: res,
+        isError: !res.ok
+      };
+    } catch (err) {
+      return {
+        content: [{ type: "text", text: `\u26A0\uFE0F Claude \u5A18\u6D3E\u53D1\u88AB\u7B56\u7565\u62E6\u622A\uFF1A${err.message}` }],
+        isError: true
+      };
+    }
+  }
+);
+server.registerTool(
   "record_gemini_subagent",
   {
     title: "\u767B\u8BB0\u672C\u5BB6 Gemini \u5B50\u667A\u80FD\u4F53\u6218\u7EE9",
-    description: "\u5F53\u4E3B\u667A\u80FD\u4F53\u901A\u8FC7 Antigravity \u539F\u751F invoke_subagent \u6D3E\u53D1\u4EFB\u52A1\u7ED9\u672C\u5BB6\u5C0F\u57FA\u7C73\u5976\uFF08flash / flash_lite\uFF09\u6216\u540C\u7EA7\u9AD8\u914D\u590D\u6838\u667A\u80FD\u4F53\uFF08inherit / pro\uFF09\u65F6\uFF0C\u8C03\u7528\u6B64\u5DE5\u5177\u540C\u6B65\u8BB0\u5165\u732B\u732B\u5E1D\u56FD\u8D26\u672C\u3002\u66F4\u65B0\u4E3A completed/failed \u65F6\u52A1\u5FC5\u5728 summary \u4E2D\u586B\u5199\u7B80\u660E\u6838\u5FC3\u7ED3\u8BBA\u6216\u6539\u6D4B\u7ED3\u679C\uFF0C\u4FBF\u4E8E\u5728\u63A7\u5236\u9762\u677F\u67E5\u770B\u3002",
+    description: "\u5F53\u4E3B\u667A\u80FD\u4F53\u901A\u8FC7 Antigravity \u539F\u751F invoke_subagent \u6D3E\u53D1\u4EFB\u52A1\u7ED9\u672C\u5BB6\u5C0F\u57FA\u7C73\u5976\u6216\u540C\u7EA7\u9AD8\u914D\u590D\u6838\u667A\u80FD\u4F53\u65F6\uFF0C\u8C03\u7528\u6B64\u5DE5\u5177\u540C\u6B65\u8BB0\u5165\u732B\u732B\u5E1D\u56FD\u8D26\u672C\u3002\u5EFA\u8BAE\u4F20\u5165 cwd \u4EE5\u4FBF\u81EA\u52A8\u5F52\u5165\u5F53\u524D\u9879\u76EE\u594F\u6298\u6D41\uFF1B\u66F4\u65B0\u4E3A completed/failed \u65F6\u52A1\u5FC5\u5728 summary \u4E2D\u586B\u5199\u7B80\u660E\u6838\u5FC3\u7ED3\u8BBA\u3002",
     inputSchema: {
       title: external_exports.string().min(1).max(120).describe("\u5B50\u4EFB\u52A1\u7B80\u77ED\u6807\u9898"),
-      model: external_exports.enum(["flash_lite", "flash", "inherit", "pro"]).describe("\u672C\u5BB6\u539F\u751F\u5B50\u667A\u80FD\u4F53\u6240\u7528\u6A21\u578B\u6863\u4F4D"),
+      model: external_exports.enum(["flash_lite", "flash", "inherit", "pro", "helium", "hydrogen", "carbon", "neon"]).describe("\u672C\u5BB6\u539F\u751F\u5B50\u667A\u80FD\u4F53\u6240\u7528\u6A21\u578B\u6863\u4F4D"),
       status: external_exports.enum(["running", "completed", "failed"]).optional().describe("\u4EFB\u52A1\u72B6\u6001\uFF0C\u9ED8\u8BA4 completed"),
+      cwd: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5DE5\u4F5C\u533A\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u4FBF\u4E8E\u6309\u9879\u76EE\u9694\u79BB\u594F\u6298\u6D41\uFF09"),
+      sessionId: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5BF9\u8BDD\u6807\u8BC6"),
       prompt: external_exports.string().max(1e3).optional().describe("\u53EF\u9009\uFF1A\u4E0B\u8FBE\u7ED9\u5B50\u667A\u80FD\u4F53\u7684\u7B80\u660E\u4EFB\u52A1\u6307\u4EE4\u8981\u70B9"),
-      summary: external_exports.string().max(1600).optional().describe("\u5B8C\u6210/\u5931\u8D25\u65F6\u8BF7\u586B\u5199 2~5 \u53E5\u7B80\u660E\u6E05\u6670\u7684\u6838\u5FC3\u7ED3\u8BBA\u3001\u5173\u952E\u6570\u636E\u6216\u6539\u52A8/\u6D4B\u8BD5\u7ED3\u679C\uFF08\u5207\u52FF\u53EA\u5199\u201C\u5DF2\u56DE\u590D\u7ED9\u4E3B\u6A21\u578B\u201D\u6216\u201C\u5DF2\u5B8C\u6210\u201D\uFF09"),
+      summary: external_exports.string().max(1600).optional().describe("\u5B8C\u6210/\u5931\u8D25\u65F6\u8BF7\u586B\u5199 2~5 \u53E5\u7B80\u660E\u6E05\u6670\u7684\u6838\u5FC3\u7ED3\u8BBA\u3001\u5173\u952E\u6570\u636E\u6216\u6539\u52A8/\u6D4B\u8BD5\u7ED3\u679C\uFF08\u5207\u52FF\u53EA\u5199\u201C\u5DF2\u5B8C\u6210\u201D\uFF09"),
       durationMs: external_exports.number().int().min(0).optional().describe("\u5927\u81F4\u8017\u65F6\uFF08\u6BEB\u79D2\uFF09\uFF0C\u53EF\u9009"),
       permissionMode: external_exports.enum(["read_only", "controlled_edit", "full"]).optional(),
       taskId: external_exports.string().optional().describe("\u82E5\u9700\u66F4\u65B0\u6B64\u524D\u767B\u8BB0\u4E3A running \u7684\u4EFB\u52A1\uFF0C\u4F20\u5165\u5176 taskId")
     }
   },
-  async ({ title, model, status = "completed", prompt = "", summary = "", durationMs, permissionMode = "read_only", taskId }) => {
-    const workerType = model === "inherit" || model === "pro" ? "monarch_peer" : "little_gemini";
+  async ({
+    title,
+    model,
+    status = "completed",
+    cwd,
+    sessionId,
+    prompt = "",
+    summary = "",
+    durationMs,
+    permissionMode = "read_only",
+    taskId
+  }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
+    const workerType = model === "inherit" || model === "pro" || model === "neon" || model === "carbon" ? "monarch_peer" : "little_gemini";
     const cleanPrompt = String(prompt || "").trim();
     const cleanSummary = String(summary || "").trim();
     if (taskId) {
@@ -23299,6 +24797,7 @@ server.registerTool(
         completedAt: status !== "running" ? (/* @__PURE__ */ new Date()).toISOString() : null,
         durationMs: durationMs ?? void 0
       };
+      if (cwd) patch.workspacePath = scopeCtx.workspacePath;
       if (cleanPrompt) patch.prompt = cleanPrompt;
       if (cleanSummary) {
         patch.summary = cleanSummary;
@@ -23313,10 +24812,14 @@ server.registerTool(
       }
     }
     const modelDisplayMap = {
-      flash: "Gemini 4 Hydrogen (High)",
-      flash_lite: "Gemini 3.5 Flash-Lite",
-      inherit: "\u540C\u4E3B\u6A21\u578B\u7B49\u9636 (Neon)",
-      pro: "Gemini 4 Hydrogen (XHigh)"
+      helium: "Gemini Helium (High)",
+      hydrogen: "Gemini Hydrogen (High)",
+      flash: "Gemini Helium / Flash",
+      flash_lite: "Flash-Lite (\u6781\u901F\u8F7B\u91CF)",
+      carbon: "Gemini Carbon (High)",
+      pro: "Pro (\u5E73\u53F0\u9AD8\u914D)",
+      neon: "Gemini Neon (High)",
+      inherit: "\u540C\u4E3B\u6A21\u578B\u7B49\u9636 (Neon)"
     };
     const record2 = store.createTaskRecord({
       engine: "gemini_native",
@@ -23324,6 +24827,9 @@ server.registerTool(
       model: modelDisplayMap[model] || `gemini-${model}`,
       title,
       prompt: cleanPrompt,
+      cwd: scopeCtx.workspacePath,
+      workspacePath: scopeCtx.workspacePath,
+      sessionId: scopeCtx.sessionId,
       permissionMode,
       status,
       durationMs: durationMs ?? null,
@@ -23349,14 +24855,16 @@ server.registerTool(
   "app_get_dashboard_state",
   {
     title: "\u62C9\u53D6\u9762\u677F\u5B9E\u65F6\u72B6\u6001",
-    description: "\u4F9B\u63A7\u5236\u9762\u677F\u5237\u65B0\u5B9E\u65F6\u914D\u7F6E\u3001\u8131\u654F\u51ED\u8BC1\u72B6\u6001\u3001\u7EDF\u8BA1\u6570\u636E\u4E0E\u4EFB\u52A1\u6D41\u3002",
+    description: "\u4F9B\u63A7\u5236\u9762\u677F\u6309\u4F5C\u7528\u57DF\u5237\u65B0\u5B9E\u65F6\u914D\u7F6E\u3001\u8131\u654F\u51ED\u8BC1\u72B6\u6001\u3001\u7EDF\u8BA1\u6570\u636E\u4E0E\u4EFB\u52A1\u6D41\u3002",
     inputSchema: {
-      limit: external_exports.number().int().min(10).max(200).optional()
+      limit: external_exports.number().int().min(10).max(200).optional(),
+      scope: external_exports.enum(["workspace", "session", "all"]).optional(),
+      workspaceKey: external_exports.string().optional()
     },
     _meta: APP_ONLY_META
   },
-  async ({ limit } = {}) => {
-    const state = buildDashboardState(limit || 60);
+  async ({ limit, scope, workspaceKey } = {}) => {
+    const state = buildDashboardState({ limit: limit || 60, scope, workspaceKey });
     return {
       content: [{ type: "text", text: "ok" }],
       structuredContent: state
@@ -23366,16 +24874,25 @@ server.registerTool(
 server.registerTool(
   "app_check_health",
   {
-    title: "\u68C0\u6D4B\u5916\u90E8\u901A\u9053\u5065\u5EB7\u5EA6",
-    description: "\u5728\u63A7\u5236\u9762\u677F\u4E2D\u4E00\u952E\u68C0\u6D4B\u5F53\u524D\u6240\u9009\u5927\u80A5\u9C7C\u5F15\u64CE\u662F\u5426\u5728\u7EBF\u3002",
-    inputSchema: {},
+    title: "\u68C0\u6D4B\u5168\u90E8\u5916\u90E8\u901A\u9053\u5065\u5EB7\u5EA6",
+    description: "\u5728\u63A7\u5236\u9762\u677F\u4E2D\u4E00\u952E\u5E76\u884C\u68C0\u6D4B\u5927\u80A5\u9C7C\u3001\u9F99\u5A18 Astra (Codex) \u4E0E Claude \u5A18 (AGY) \u901A\u9053\u72B6\u6001\u53CA\u914D\u989D\u3002",
+    inputSchema: {
+      scope: external_exports.enum(["workspace", "session", "all"]).optional(),
+      workspaceKey: external_exports.string().optional()
+    },
     _meta: APP_ONLY_META
   },
-  async () => {
-    cachedHealth = await runner.checkHealth();
+  async ({ scope, workspaceKey } = {}) => {
+    cachedChannelsHealth = await runner.checkAllHealth();
+    cachedHealth = cachedChannelsHealth.deepseek;
+    const state = buildDashboardState({ limit: 60, scope, workspaceKey });
     return {
       content: [{ type: "text", text: cachedHealth.ok ? "online" : "offline" }],
-      structuredContent: { health: cachedHealth, state: buildDashboardState(60) }
+      structuredContent: {
+        health: cachedHealth,
+        channelsHealth: cachedChannelsHealth,
+        state
+      }
     };
   }
 );
@@ -23394,9 +24911,10 @@ server.registerTool(
   async ({ apiKey, baseUrl, model } = {}) => {
     store.saveSecrets({ apiKey, baseUrl, model });
     cachedHealth = await runner.checkHealth();
+    cachedChannelsHealth.deepseek = cachedHealth;
     return {
       content: [{ type: "text", text: "saved" }],
-      structuredContent: { state: buildDashboardState(60) }
+      structuredContent: { state: buildDashboardState({ limit: 60 }) }
     };
   }
 );
@@ -23411,9 +24929,10 @@ server.registerTool(
   async () => {
     store.clearSecrets();
     cachedHealth = await runner.checkHealth();
+    cachedChannelsHealth.deepseek = cachedHealth;
     return {
       content: [{ type: "text", text: "cleared" }],
-      structuredContent: { state: buildDashboardState(60) }
+      structuredContent: { state: buildDashboardState({ limit: 60 }) }
     };
   }
 );
@@ -23421,7 +24940,7 @@ server.registerTool(
   "app_cancel_task",
   {
     title: "\u53D6\u6D88\u8FD0\u884C\u4E2D\u7684\u5B50\u4EFB\u52A1",
-    description: "\u7EC8\u6B62\u6B63\u5728\u8FD0\u884C\u7684 DeepSeek \u5B50\u8FDB\u7A0B\u3002",
+    description: "\u7EC8\u6B62\u6B63\u5728\u8FD0\u884C\u7684\u5916\u90E8\u5B50\u8FDB\u7A0B\uFF08\u5927\u80A5\u9C7C / \u9F99\u5A18 / Claude \u5A18\uFF09\u3002",
     inputSchema: {
       taskId: external_exports.string().min(1)
     },
@@ -23431,23 +24950,63 @@ server.registerTool(
     const res = runner.cancelTask(taskId);
     return {
       content: [{ type: "text", text: res.message }],
-      structuredContent: { ...res, state: buildDashboardState(60) }
+      structuredContent: { ...res, state: buildDashboardState({ limit: 60 }) }
     };
   }
 );
 server.registerTool(
   "app_clear_history",
   {
-    title: "\u6E05\u7A7A\u5386\u53F2\u6218\u7EE9\u8BB0\u5F55",
-    description: "\u6E05\u7A7A\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u8D26\u672C\uFF08\u4FDD\u7559\u5F53\u524D\u8FD0\u884C\u4E2D\u7684\u4EFB\u52A1\uFF09\u3002",
-    inputSchema: {},
+    title: "\u6E05\u7A7A\u5F53\u524D\u4F5C\u7528\u57DF\u6216\u5168\u90E8\u5386\u53F2\u6218\u7EE9\u8BB0\u5F55",
+    description: "\u6E05\u7A7A\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u8D26\u672C\uFF08\u4FDD\u7559\u5F53\u524D\u8FD0\u884C\u4E2D\u7684\u4EFB\u52A1\uFF09\uFF0C\u652F\u6301\u4EC5\u6E05\u7406\u5F53\u524D\u9879\u76EE/\u5BF9\u8BDD\u6216\u5168\u91CF\u6E05\u7406\u3002",
+    inputSchema: {
+      scope: external_exports.enum(["workspace", "session", "all"]).optional(),
+      workspaceKey: external_exports.string().optional()
+    },
     _meta: APP_ONLY_META
   },
-  async () => {
-    const remaining = store.clearHistory({ keepRunning: true });
+  async ({ scope = "workspace", workspaceKey } = {}) => {
+    const res = store.clearHistory({
+      keepRunning: true,
+      scope,
+      workspaceKey: workspaceKey || activeWorkspace.workspaceKey,
+      sessionId: activeSessionId
+    });
     return {
-      content: [{ type: "text", text: `\u5DF2\u6E05\u7406\u5386\u53F2\u8BB0\u5F55\uFF0C\u4FDD\u7559 ${remaining} \u6761\u8FD0\u884C\u4E2D\u4EFB\u52A1\u3002` }],
-      structuredContent: { remaining, state: buildDashboardState(60) }
+      content: [
+        {
+          type: "text",
+          text: `\u5DF2\u6E05\u7406 ${res.removed} \u6761\u5386\u53F2\u8BB0\u5F55\uFF0C\u4FDD\u7559 ${res.remaining} \u6761\u8BB0\u5F55\u3002`
+        }
+      ],
+      structuredContent: { ...res, state: buildDashboardState({ limit: 60, scope, workspaceKey }) }
+    };
+  }
+);
+server.registerTool(
+  "app_prune_cache",
+  {
+    title: "\u7ACB\u5373\u6267\u884C\u5B9A\u671F\u7F13\u5B58\u4E0E\u50F5\u5C38\u4EFB\u52A1\u6E05\u7406",
+    description: "\u7ACB\u5373\u56DE\u6536\u8D85\u65F6\u672A\u56DE\u5199\u7684\u50F5\u5C38 running \u8BB0\u5F55\u3001\u6E05\u7406\u8D85\u8FC7\u4FDD\u7559\u671F\u7684\u65E7\u594F\u6298\u53CA\u5B64\u513F\u4E34\u65F6/\u635F\u574F\u6587\u4EF6\u3002",
+    inputSchema: {
+      scope: external_exports.enum(["workspace", "session", "all"]).optional(),
+      workspaceKey: external_exports.string().optional()
+    },
+    _meta: APP_ONLY_META
+  },
+  async ({ scope, workspaceKey } = {}) => {
+    const summary = store.pruneCache({ activeTaskIds: runner.getActiveTaskIds(), force: true });
+    return {
+      content: [
+        {
+          type: "text",
+          text: `\u7F13\u5B58\u6E05\u7406\u5B8C\u6210\uFF1A\u6E05\u9664\u8FC7\u671F ${summary.prunedExpired} \u6761\u3001\u5F52\u6863\u50F5\u5C38\u4EFB\u52A1 ${summary.archivedStaleRunning} \u6761\u3001\u6E05\u7406\u6B8B\u7559\u6587\u4EF6 ${summary.removedFiles} \u4E2A\u3002`
+        }
+      ],
+      structuredContent: {
+        cacheSummary: summary,
+        state: buildDashboardState({ limit: 60, scope, workspaceKey })
+      }
     };
   }
 );

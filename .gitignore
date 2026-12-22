@@ -1,6 +1,7 @@
 node_modules/
 .env
 .env.*
+config.json
 secrets.json
 ledger.json
 *.corrupt-*

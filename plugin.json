@@ -1,8 +1,8 @@
 {
   "name": "gemini-empire",
   "displayName": "猫猫帝国 · Gemini 多智能体协作",
-  "version": "1.1.0",
-  "description": "Antigravity 多智能体积极分级调度与协作插件：主智能体（基米奶君主）专注架构与终审，默认将调研、独立模块开发与局部改测分流给本家小基米奶（Gemini）及外部 DeepSeek（大肥鱼 BYOK 并发扇出），并支持与 agy-handoff 跨号工单联动，内置原生可视化控制面板。",
+  "version": "1.2.0",
+  "description": "Antigravity 多智能体积极分级调度与协作插件：主智能体（基米奶君主）专注架构与终审，小基米奶（Gemini Helium/Hydrogen）与大肥鱼（DeepSeek BYOK）担纲日常主力，支持 Claude 娘（AGY 原生额度）二次审核细化，并在极高难度开发与建模任务中按需召唤秘密武器龙娘 Astra（Codex CLI）；内置 4 卡片可视化面板、项目/对话隔离与定期缓存清理。",
   "logo": "assets/logo.png",
   "author": {
     "name": "CU-rr-ENT",
@@ -14,8 +14,9 @@
     "url": "https://github.com/CU-rr-ENT/Gemini-empire"
   },
   "suggestedPrompts": [
-    "打开猫猫帝国控制面板，查看当前路由模式、配置我的 DeepSeek API 与任务分发统计",
-    "用并行扇出模式把这几个文件的只读代码分析任务派发给子智能体，汇总修改建议后由你审阅修改",
-    "切换到省额优先大肥鱼模式（eco_deepseek），让大肥鱼帮我先读一下这个目录并给出重构建议"
+    "打开猫猫帝国控制面板，查看当前项目的分发统计、各通道状态与缓存策略",
+    "用并行扇出模式把这几个文件的只读代码分析任务派发给大肥鱼，汇总修改建议后由你审阅",
+    "让 Claude 娘帮我对刚才的架构设计做一次二次审核与边界条件细化",
+    "这个物理建模与多模块核心算法极其复杂，请动用秘密武器龙娘 Astra 协助攻坚推导"
   ]
 }

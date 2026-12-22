@@ -2,6 +2,18 @@
 
 本项目遵循 [语义化版本 (SemVer)](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] - 2026-12-22
+
+### 新增 (Added)
+- **🐉 秘密武器 · 龙娘 Astra 通道（Codex CLI）**：新增 `src/server/adapters/codex-cli.mjs` 与 `delegate_astra` MCP 工具，原生无 shell 注入风险调用本地 `codex exec`，自动跳过桌面端冗余 MCP（`-c mcp_servers={}`）、启用 `--ephemeral` 零落盘会话并复用全局 `allowControlledEdit` 安全锁。规则严格限定仅在极其复杂的开发与科学建模攻关时调用。
+- **📖 二次审核备选 · Claude 娘通道（AGY 原生独立额度）**：新增 `src/server/adapters/agy-claude.mjs` 与 `delegate_claude` MCP 工具，调用 Antigravity CLI 内置的 `Claude Sonnet / Opus 5.5` 模型执行只读二次交叉审核与方案细化（默认 `--mode plan`），自动解析 `agy usage` 实时剩余百分比，并在完成后自动清理临时 CLI 对话（`agy conversations clean --yes`）实现零历史污染。
+- **侧边栏 4 卡片 Q 版舞台升级**：新增龙娘 Astra 与 Claude 娘的 Q 版大头待命/工作差分透明 WebP 头像与独立互动卡片，升级 5 色任务占比条、过滤 Tab 与全通道并发测活。
+- **「奏折与任务分发流」项目/对话隔离与定期缓存清理**：账本记录新增 `workspacePath` / `workspaceKey` / `sessionId` 字段，面板默认仅展示当前项目分发记录（支持一键切换 `当前项目` / `当前对话` / `全部`）；新增 `Store.pruneCache()` 与 `app_prune_cache` 定期维护机制，自动清理超期历史（默认 7 天 / 上限 100 条）、归档超时僵尸 `running` 任务并清扫孤儿 `.tmp` / `.corrupt-*` 文件。
+
+### 优化 (Changed)
+- **校准 AGY 最新模型映射**：同步 2026-12 `agy models` 实时目录，将本家小基米奶默认推荐档位升级为 **Gemini Helium (High)**，并区分精确模型 ID 与平台简写别名（`flash_lite` / `pro` / `inherit`）。
+- **回归测试扩容**：`tests/security-selfcheck.mjs` 扩充至 12 项自检用例（`SEC-01` ~ `SEC-12`），覆盖龙娘/Claude 娘安全策略、额度解析、作用域隔离与定期缓存回收。
+
 ## [1.1.0] - 2026-12-07
 
 ### 新增 (Added)

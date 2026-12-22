@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { ClaudeCliAdapter } from './adapters/claude-cli.mjs';
 import { DeepSeekDirectApiAdapter } from './adapters/deepseek-api.mjs';
 import { DshAdapter } from './adapters/dsh-cli.mjs';
+import { CodexCliAdapter, readCodexPublicMeta } from './adapters/codex-cli.mjs';
+import { AgyClaudeAdapter } from './adapters/agy-claude.mjs';
 
 function makePreview(text, maxLen = 1600) {
   const s = String(text || '').trim();
@@ -25,6 +27,8 @@ export class TaskRunner {
       'deepseek-api': DeepSeekDirectApiAdapter,
       'claude-cli': ClaudeCliAdapter,
       dsh: DshAdapter,
+      'codex-cli': CodexCliAdapter,
+      'agy-claude': AgyClaudeAdapter,
     };
   }
 
@@ -52,10 +56,21 @@ export class TaskRunner {
     return adapter.checkHealth(this.store);
   }
 
+  async checkAllHealth() {
+    const [deepseek, astra, claude] = await Promise.all([
+      this.checkHealth(),
+      CodexCliAdapter.checkHealth(this.store),
+      AgyClaudeAdapter.checkHealth(this.store),
+    ]);
+    return { deepseek, astra, claude };
+  }
+
   async runDeepSeekTask({
     title,
     prompt,
     cwd,
+    workspacePath,
+    sessionId = '',
     files = [],
     permissionMode,
     maxTurns,
@@ -88,6 +103,8 @@ export class TaskRunner {
       title: title || makeSummary(prompt, 40) || '大肥鱼只读分析任务',
       prompt,
       cwd: cwd || '',
+      workspacePath: workspacePath || cwd || '',
+      sessionId,
       permissionMode: requestedMode,
       status: 'running',
     });
@@ -158,7 +175,17 @@ export class TaskRunner {
     }
   }
 
-  async runDeepSeekBatch({ tasks, cwd, permissionMode, concurrency, timeoutMs, maxTurns, engine }) {
+  async runDeepSeekBatch({
+    tasks,
+    cwd,
+    workspacePath,
+    sessionId = '',
+    permissionMode,
+    concurrency,
+    timeoutMs,
+    maxTurns,
+    engine,
+  }) {
     const cfg = this.store.getConfig();
     const limit = Math.max(1, Math.min(8, Number(concurrency) || cfg.maxConcurrency || 3));
     const batchId = `bat_${crypto.randomBytes(3).toString('hex')}`;
@@ -175,6 +202,8 @@ export class TaskRunner {
             title: item.title || `批量任务 #${idx + 1}`,
             prompt: item.prompt,
             cwd: item.cwd || cwd,
+            workspacePath: item.workspacePath || workspacePath || item.cwd || cwd,
+            sessionId,
             files: item.files || [],
             permissionMode: item.permissionMode || permissionMode || 'read_only',
             maxTurns: item.maxTurns || maxTurns,
@@ -210,5 +239,210 @@ export class TaskRunner {
       concurrencyUsed: workerCount,
       results,
     };
+  }
+
+  /**
+   * 🐉 龙娘 Astra（Codex CLI · 秘密武器）重度任务执行器
+   */
+  async runAstraTask({
+    title,
+    prompt,
+    cwd,
+    workspacePath,
+    sessionId = '',
+    permissionMode = 'read_only',
+    modelOverride = '',
+    reasoningEffort = '',
+    timeoutMs,
+  }) {
+    const cfg = this.store.getConfig();
+    const requestedMode = permissionMode || 'read_only';
+
+    if (requestedMode === 'controlled_edit' && !cfg.allowControlledEdit) {
+      throw new Error(
+        '安全策略限制：当前未开启【受控编辑模式】。龙娘 Astra 默认运行在 read-only 只读沙箱；如确需放行 workspace-write，请先在控制面板或 router_set_policy 中开启 allowControlledEdit。'
+      );
+    }
+
+    const codexMeta = readCodexPublicMeta();
+    const initialModel =
+      String(modelOverride || cfg.astraModelOverride || codexMeta.model || 'codex-default').trim();
+
+    const record = this.store.createTaskRecord({
+      engine: 'codex_cli',
+      workerType: 'astra_dragon',
+      model: initialModel,
+      title: title || makeSummary(prompt, 40) || '龙娘高难度攻坚任务',
+      prompt,
+      cwd: cwd || '',
+      workspacePath: workspacePath || cwd || '',
+      sessionId,
+      permissionMode: requestedMode,
+      status: 'running',
+    });
+
+    const controller = new AbortController();
+    this.activeControllers.set(record.id, {
+      controller,
+      startedAt: Date.now(),
+      title: record.title,
+    });
+
+    try {
+      const result = await CodexCliAdapter.execute({
+        store: this.store,
+        prompt,
+        cwd,
+        permissionMode: requestedMode,
+        modelOverride: modelOverride || cfg.astraModelOverride || '',
+        reasoningEffort: reasoningEffort || cfg.astraReasoningEffort || '',
+        timeoutMs: timeoutMs || cfg.astraTimeoutMs || 300000,
+        signal: controller.signal,
+      });
+
+      const updated = this.store.updateTaskRecord(record.id, {
+        status: 'completed',
+        completedAt: new Date().toISOString(),
+        model: result.model || record.model,
+        durationMs: result.durationMs,
+        usage: result.usage,
+        summary: makeSummary(result.text),
+        resultPreview: makePreview(result.text),
+        diffSummary: result.diffSummary || '',
+      });
+
+      return {
+        ok: true,
+        taskId: record.id,
+        record: updated,
+        text: result.text,
+        model: result.model,
+        usage: result.usage,
+        durationMs: result.durationMs,
+        diffSummary: result.diffSummary || '',
+      };
+    } catch (err) {
+      const isCancelled = err?.code === 'CANCELLED';
+      const updated = this.store.updateTaskRecord(record.id, {
+        status: isCancelled ? 'cancelled' : 'failed',
+        completedAt: new Date().toISOString(),
+        durationMs: err?.durationMs ?? Date.now() - new Date(record.createdAt).getTime(),
+        model: err?.model || record.model,
+        usage: err?.usage || null,
+        error: err?.message || String(err),
+        summary: isCancelled ? '已手动取消' : `执行失败: ${makeSummary(err?.message || String(err), 120)}`,
+      });
+
+      return {
+        ok: false,
+        taskId: record.id,
+        cancelled: isCancelled,
+        record: updated,
+        error: err?.message || String(err),
+      };
+    } finally {
+      this.activeControllers.delete(record.id);
+    }
+  }
+
+  /**
+   * 📖 Claude 娘（AGY 原生通道 · 二次审核与细化备选）任务执行器
+   */
+  async runClaudeTask({
+    title,
+    prompt,
+    cwd,
+    workspacePath,
+    sessionId = '',
+    permissionMode = 'read_only',
+    modelOverride = '',
+    timeoutMs,
+  }) {
+    const cfg = this.store.getConfig();
+    const requestedMode = permissionMode || 'read_only';
+
+    if (requestedMode === 'controlled_edit' && !cfg.allowControlledEdit) {
+      throw new Error(
+        '安全策略限制：当前未开启【受控编辑模式】。Claude 娘默认以 plan 只读模式执行二次审核与细化；如确需放行 accept-edits，请先开启 allowControlledEdit。'
+      );
+    }
+
+    const effectiveModel = String(modelOverride || cfg.claudeModel || 'claude-sonnet-5-5-medium').trim();
+
+    const record = this.store.createTaskRecord({
+      engine: 'agy_claude',
+      workerType: 'claude_reviewer',
+      model: effectiveModel,
+      title: title || makeSummary(prompt, 40) || 'Claude 娘二次审核任务',
+      prompt,
+      cwd: cwd || '',
+      workspacePath: workspacePath || cwd || '',
+      sessionId,
+      permissionMode: requestedMode,
+      status: 'running',
+    });
+
+    const controller = new AbortController();
+    this.activeControllers.set(record.id, {
+      controller,
+      startedAt: Date.now(),
+      title: record.title,
+    });
+
+    try {
+      const result = await AgyClaudeAdapter.execute({
+        store: this.store,
+        prompt,
+        cwd,
+        permissionMode: requestedMode,
+        modelOverride: effectiveModel,
+        timeoutMs: timeoutMs || cfg.claudeTimeoutMs || 180000,
+        signal: controller.signal,
+      });
+
+      const updated = this.store.updateTaskRecord(record.id, {
+        status: 'completed',
+        completedAt: new Date().toISOString(),
+        model: result.model || record.model,
+        durationMs: result.durationMs,
+        usage: result.usage,
+        summary: makeSummary(result.text),
+        resultPreview: makePreview(result.text),
+        diffSummary: result.diffSummary || '',
+      });
+
+      return {
+        ok: true,
+        taskId: record.id,
+        record: updated,
+        text: result.text,
+        model: result.model,
+        usage: result.usage,
+        durationMs: result.durationMs,
+        diffSummary: result.diffSummary || '',
+        sessionCleaned: Boolean(result.sessionCleaned),
+      };
+    } catch (err) {
+      const isCancelled = err?.code === 'CANCELLED';
+      const updated = this.store.updateTaskRecord(record.id, {
+        status: isCancelled ? 'cancelled' : 'failed',
+        completedAt: new Date().toISOString(),
+        durationMs: err?.durationMs ?? Date.now() - new Date(record.createdAt).getTime(),
+        model: err?.model || record.model,
+        usage: err?.usage || null,
+        error: err?.message || String(err),
+        summary: isCancelled ? '已手动取消' : `执行失败: ${makeSummary(err?.message || String(err), 120)}`,
+      });
+
+      return {
+        ok: false,
+        taskId: record.id,
+        cancelled: isCancelled,
+        record: updated,
+        error: err?.message || String(err),
+      };
+    } finally {
+      this.activeControllers.delete(record.id);
+    }
   }
 }

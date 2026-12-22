@@ -7,10 +7,12 @@ import {
 /* global __GEMINI_EMPIRE_AVATARS__ */
 const AVATARS = typeof __GEMINI_EMPIRE_AVATARS__ !== 'undefined' ? __GEMINI_EMPIRE_AVATARS__ : {};
 
-const app = new App({ name: 'Gemini Empire Dashboard', version: '1.0.0' }, {});
+const app = new App({ name: 'Gemini Empire Dashboard', version: '1.2.0' }, {});
 
 let state = null;
 let currentFilter = 'all';
+let selectedScope = null; // null 表示沿用服务端默认（defaultStreamScope = 'workspace'）
+let selectedWorkspaceKey = '';
 let expandedTaskIds = new Set();
 let openDrawers = { byok: false, settings: false };
 let pollTimer = null;
@@ -27,12 +29,16 @@ let activeExpressionBoost = {
   monarch: false,
   gemini: false,
   fish: false,
+  astra: false,
+  claude: false,
 };
-// 独立三角色互动台词气泡（各自显示在对应角色栏位，绝不串台）
+
 let pokeQuotes = {
   monarch: '',
   gemini: '',
   fish: '',
+  astra: '',
+  claude: '',
 };
 let boostTimers = {};
 
@@ -52,21 +58,29 @@ function triggerBoost(role, quote, durationMs = 3000) {
 
 const POKE_LINES = {
   monarch: [
-    '喵哼~ 别戳本王的皇冠啦！最终代码审阅和修改都在朕掌控之中！',
-    '星杖已就绪✨ 随时可以分派小基米奶和大肥鱼去侦察代码喵~',
+    '喵哼~ 别戳本王的皇冠啦！日常归小基米奶，挑刺喊小克，核弹级硬骨头才请龙娘，终审权永远归本王！',
+    '星杖已就绪✨ 奏折流现在只看当前项目，干净清爽多了喵~',
     '只要奏折写得好，本王批改代码绝不手软！',
   ],
   gemini: [
-    '小基米奶报到！发光放大镜已擦亮，简单检索交给我最快啦~',
-    '本家 Gemini 4 Hydrogen 原生引擎待命中，随时替君主分担轻量任务喵！',
+    '小基米奶报到！Gemini Helium 引擎已预热，日常调研与局部改测交给我最快啦~',
+    '本家原生工具联动满血待命中，随时替君主分担任务喵！',
   ],
   fish: [
-    '咕噜噜…大肥鱼记事本翻好啦，严格只读不乱改，只呈报清晰建议~',
-    'DeepSeek 通道支持您自填 API Key（BYOK），需要省额度或批量调研时尽管吩咐我~',
+    '咕噜噜…大肥鱼记事本翻好啦，严格只读不乱改，批量扇出交给我最省猫条~',
+    'DeepSeek 通道支持自填 BYOK API Key，省额或并发调研尽管吩咐我~',
+  ],
+  astra: [
+    '……普通的杂活别来吵我。唯有极其复杂的硬核开发与科学建模，才值得解除封印。',
+    '星辉算法矩阵待命。ephemeral 零残留模式已锁定，高难度攻坚随时响应。',
+  ],
+  claude: [
+    '典籍与红笔已备好。架构二次审核、边界条件挑刺与方案细化，请呈上文稿。',
+    '走 Antigravity 原生独立额度，审阅完毕自动清扫临时会话，不留一丝冗余。',
   ],
 };
 
-let pokeCursor = { monarch: 0, gemini: 0, fish: 0 };
+let pokeCursor = { monarch: 0, gemini: 0, fish: 0, astra: 0, claude: 0 };
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -117,7 +131,7 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.style.display = 'none';
-  }, 2600);
+  }, 2800);
 }
 
 function renderAvatarImg(key, alt) {
@@ -130,6 +144,10 @@ function renderAvatarImg(key, alt) {
       gemini_work: '🔍',
       ds_idle: '🐋',
       ds_work: '📝',
+      astra_idle: '🐉',
+      astra_work: '💠',
+      claude_idle: '📖',
+      claude_work: '✒️',
     };
     return `<span style="font-size:28px;line-height:1;">${emojiMap[key] || '🐾'}</span>`;
   }
@@ -139,18 +157,18 @@ function renderAvatarImg(key, alt) {
 function getMonarchQuote(s, cfg, creds) {
   if (pokeQuotes.monarch) return pokeQuotes.monarch;
   if (s.running > 0) {
-    return `正在御前督战！当前有 ${s.running} 个子智能体正在执行侦察与分析任务喵~`;
+    return `正在御前督战！当前视图有 ${s.running} 个子智能体正在执行任务喵~`;
   }
   if (cfg.deepseekEngine === 'deepseek-api' && !creds?.configured) {
-    return '欢迎来到猫猫帝国！点击右上角「🔑 配置 API」填入您自己的 DeepSeek API Key 即可解锁大肥鱼分流~';
+    return '欢迎来到猫猫帝国！点击右上角「🔑 配置 API」填入您的 DeepSeek API Key 即可解锁大肥鱼分流；龙娘与 Claude 娘自动探测本地 CLI~';
   }
   if (cfg.routingMode === 'eco_deepseek') {
-    return '已开启【省额大肥鱼模式】，只读调研优先派 DS娘大肥鱼干活，本王保留高配额度亲自改代码！';
+    return '已开启【省额大肥鱼模式】，只读调研优先派大肥鱼干活；二次审核找 Claude 娘，极难建模才动用龙娘秘密武器！';
   }
   if (cfg.routingMode === 'gemini_first') {
-    return '当前以本家【小基米奶】为主力，仅在需要兜底或显式点名时召唤 DS娘大肥鱼。';
+    return '当前以本家【小基米奶】为主力，二次审核可选 Claude 娘，仅极限高难任务才解锁龙娘。';
   }
-  return '本王坐镇中枢：简单活派小基米奶，大批量或省额时喊大肥鱼呈报修改奏折，最终拍板归本王喵~';
+  return '本王坐镇中枢：日常派小基米奶，批量省额喊大肥鱼，二次挑刺请 Claude 娘，极难开发/建模再请龙娘秘密武器喵~';
 }
 
 function renderStatusBadge(status) {
@@ -160,7 +178,7 @@ function renderStatusBadge(status) {
     case 'completed':
       return '<span class="badge badge-ok">✓ 已完成</span>';
     case 'cancelled':
-      return '<span class="badge badge-warn">⊘ 已取消</span>';
+      return '<span class="badge badge-warn">⊘ 已归档</span>';
     case 'failed':
       return '<span class="badge badge-danger">✕ 失败</span>';
     default:
@@ -174,12 +192,16 @@ function renderPermissionBadge(perm, workerType) {
     if (workerType === 'monarch_peer') return '<span class="badge badge-crown">👑 君主读写</span>';
     return '<span class="badge badge-gemini">🛠️ 读写改测</span>';
   }
+  if (workerType === 'astra_dragon') return '<span class="badge badge-astra">🔒 秘密武器只读</span>';
+  if (workerType === 'claude_reviewer') return '<span class="badge badge-claude">🔒 二次审核</span>';
   return '<span class="badge badge-muted">🔒 只读建议</span>';
 }
 
 function renderTaskMiniAvatar(workerType, status) {
   const active = status === 'running';
   if (workerType === 'fat_fish') return renderAvatarImg(active ? 'ds_work' : 'ds_idle', '大肥鱼');
+  if (workerType === 'astra_dragon') return renderAvatarImg(active ? 'astra_work' : 'astra_idle', '龙娘 Astra');
+  if (workerType === 'claude_reviewer') return renderAvatarImg(active ? 'claude_work' : 'claude_idle', 'Claude 娘');
   if (workerType === 'monarch_peer') return renderAvatarImg(active ? 'monarch_command' : 'monarch_idle', '基米奶君主');
   return renderAvatarImg(active ? 'gemini_work' : 'gemini_idle', '小基米奶');
 }
@@ -193,6 +215,17 @@ function formatCredentialSource(src) {
   return map[src] || src || '未配置';
 }
 
+function getEffectiveScope() {
+  return selectedScope || state?.scopeInfo?.scope || state?.config?.defaultStreamScope || 'workspace';
+}
+
+function getStateQueryArgs() {
+  const args = { limit: 60 };
+  if (selectedScope) args.scope = selectedScope;
+  if (selectedWorkspaceKey) args.workspaceKey = selectedWorkspaceKey;
+  return args;
+}
+
 function render() {
   const root = document.getElementById('app');
   if (!state) {
@@ -202,40 +235,77 @@ function render() {
 
   const cfg = state.config || {};
   const creds = state.apiCredentials || {};
-  const geminiTiers = Array.isArray(state.geminiTiers) && state.geminiTiers.length > 0
-    ? state.geminiTiers
+  const scopeInfo = state.scopeInfo || {
+    scope: cfg.defaultStreamScope || 'workspace',
+    workspaceName: '',
+    workspaceKey: '',
+    sessionId: '',
+    workspaces: [],
+  };
+  const activeScope = selectedScope || scopeInfo.scope || 'workspace';
+
+  const geminiTiers =
+    Array.isArray(state.geminiTiers) && state.geminiTiers.length > 0
+      ? state.geminiTiers
+      : [
+          { id: 'helium', label: 'Gemini Helium (High)', desc: '最新极速高效主力（推荐默认）' },
+          { id: 'hydrogen', label: 'Gemini Hydrogen (High)', desc: '全套餐稳定轻量主力' },
+          { id: 'flash_lite', label: 'Flash-Lite（平台极速轻量别名）', desc: '极简高频检索' },
+          { id: 'carbon', label: 'Gemini Carbon (High)', desc: '前沿高配推理模型' },
+          { id: 'pro', label: 'Pro（平台高配别名）', desc: '复杂任务高配路由' },
+          { id: 'monarch_inherit', label: '同主模型等阶（如 Gemini Neon High）', desc: '与主模型同级' },
+        ];
+  const currentGeminiTier = geminiTiers.find((x) => x.id === cfg.geminiSubagentTier) || geminiTiers[0];
+  const claudeModels = Array.isArray(state.claudeModels) && state.claudeModels.length > 0
+    ? state.claudeModels
     : [
-        { id: 'hydrogen', label: 'Gemini 4 Hydrogen (High)', desc: '最新 Hydrogen 常规高配主力（推荐默认）' },
-        { id: 'flash_lite', label: 'Gemini 3.5 Flash-Lite', desc: '上一代极速超省轻量查找' },
-        { id: 'pro', label: 'Gemini 4 Hydrogen (XHigh)', desc: 'Hydrogen 满血超高思考深度档（复杂只读推理）' },
-        { id: 'monarch_inherit', label: '同主模型等阶（如 Gemini 4 Neon）', desc: '与当前主模型同级，质量最高' },
+        'claude-sonnet-5-5-low',
+        'claude-sonnet-5-5-medium',
+        'claude-sonnet-5-5-high',
+        'claude-opus-5-5-low',
+        'claude-opus-5-5-medium',
+        'claude-opus-5-5-high',
       ];
-  const currentGeminiTier =
-    geminiTiers.find((x) => x.id === cfg.geminiSubagentTier) || geminiTiers[0];
+
   const stats = state.stats || {
     total: 0,
     running: 0,
     successRate: 100,
     avgDurationMs: 0,
-    byWorker: { little_gemini: 0, fat_fish: 0, monarch_peer: 0 },
+    byWorker: { little_gemini: 0, fat_fish: 0, monarch_peer: 0, astra_dragon: 0, claude_reviewer: 0 },
     deepseekTokens: { input: 0, output: 0, thinking: 0 },
+    astraTokens: { input: 0, output: 0, thinking: 0 },
+    claudeTokens: { input: 0, output: 0, thinking: 0 },
   };
-  const health = state.health;
+  const globalTotal = Number(state.globalTotal ?? stats.total ?? 0);
+  const channels = state.channelsHealth || {};
+  const health = channels.deepseek || state.health;
+  const astraHealth = channels.astra || null;
+  const claudeHealth = channels.claude || null;
   const tasks = Array.isArray(state.tasks) ? state.tasks : [];
 
   const geminiCount = stats.byWorker.little_gemini || 0;
   const fishCount = stats.byWorker.fat_fish || 0;
+  const astraCount = stats.byWorker.astra_dragon || 0;
+  const claudeCount = stats.byWorker.claude_reviewer || 0;
   const monarchCount = stats.byWorker.monarch_peer || 0;
-  const sumWorkers = Math.max(1, geminiCount + fishCount + monarchCount);
+  const sumWorkers = Math.max(1, geminiCount + fishCount + astraCount + claudeCount + monarchCount);
   const geminiPct = Math.round((geminiCount / sumWorkers) * 100);
   const fishPct = Math.round((fishCount / sumWorkers) * 100);
-  const monarchPct = Math.max(0, 100 - geminiPct - fishPct);
+  const astraPct = Math.round((astraCount / sumWorkers) * 100);
+  const claudePct = Math.round((claudeCount / sumWorkers) * 100);
+  const monarchPct = Math.max(0, 100 - geminiPct - fishPct - astraPct - claudePct);
 
-  const runningFish = tasks.some((t) => t.status === 'running' && t.workerType === 'fat_fish');
   const runningGemini = tasks.some((t) => t.status === 'running' && t.workerType === 'little_gemini');
+  const runningFish = tasks.some((t) => t.status === 'running' && t.workerType === 'fat_fish');
+  const runningAstra = tasks.some((t) => t.status === 'running' && t.workerType === 'astra_dragon');
+  const runningClaude = tasks.some((t) => t.status === 'running' && t.workerType === 'claude_reviewer');
+
   const monarchActive = stats.running > 0 || activeExpressionBoost.monarch;
   const geminiActive = runningGemini || activeExpressionBoost.gemini;
   const fishActive = runningFish || activeExpressionBoost.fish;
+  const astraActive = runningAstra || activeExpressionBoost.astra;
+  const claudeActive = runningClaude || activeExpressionBoost.claude;
 
   const filteredTasks = tasks.filter((t) => {
     if (currentFilter === 'all') return true;
@@ -243,8 +313,29 @@ function render() {
     return t.workerType === currentFilter;
   });
 
-  const dsTotalTokens = (stats.deepseekTokens?.input || 0) + (stats.deepseekTokens?.output || 0);
+  const externalTotalTokens =
+    (stats.deepseekTokens?.input || 0) +
+    (stats.deepseekTokens?.output || 0) +
+    (stats.astraTokens?.input || 0) +
+    (stats.astraTokens?.output || 0) +
+    (stats.claudeTokens?.input || 0) +
+    (stats.claudeTokens?.output || 0);
   const needKeyBanner = cfg.deepseekEngine === 'deepseek-api' && !creds.configured;
+
+  const claudeQuotaText =
+    claudeHealth?.quota?.claudeWeeklyPct != null
+      ? `周余 ${claudeHealth.quota.claudeWeeklyPct}% · 5h ${claudeHealth.quota.claudeFiveHourPct ?? '?'}%`
+      : claudeHealth?.ok
+        ? `在线 · ${claudeHealth.version || 'AGY'}`
+        : claudeHealth
+          ? '未检测到 AGY CLI'
+          : '点击“测活”检测';
+
+  const astraStatusText = astraHealth
+    ? astraHealth.ok
+      ? `就绪 · ${astraHealth.model || 'Codex'} (${astraHealth.reasoningEffort || 'high'})`
+      : '未检测到 Codex CLI'
+    : '点击“测活”检测';
 
   root.innerHTML = `
   <div class="app-shell">
@@ -252,12 +343,12 @@ function render() {
     <div class="topbar">
       <div class="brand">
         <div>
-          <h1 class="brand-title">👑 猫猫帝国 · Gemini 多智能体控制台</h1>
-          <div class="brand-sub">基米奶君主统筹 · 本家优先 · DS娘大肥鱼只读分流（BYOK 自配 API）</div>
+          <h1 class="brand-title">👑 猫猫帝国 · 多智能体控制台 v1.2</h1>
+          <div class="brand-sub">基米奶君主统筹 · 小基米奶日常 · 大肥鱼并发 · Claude娘二审 · 龙娘秘密武器</div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="btn" id="btn-open-byok" title="打开并填写您自己的 DeepSeek API Key">🔑 配置 API</button>
+        <button class="btn" id="btn-open-byok" title="填写您自己的 DeepSeek API Key">🔑 配置 API</button>
         <button class="btn" id="btn-live" title="点击切换后台自动实时刷新">
           <span class="status-dot ${autoRefreshEnabled ? 'online' : ''}"></span>
           <span>${autoRefreshEnabled ? (stats.running > 0 ? '实时 1.5s' : '实时同步') : '已暂停'}</span>
@@ -271,12 +362,12 @@ function render() {
       needKeyBanner
         ? `<div class="card" style="border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.08);">
             <div style="font-weight:700;color:var(--accent-crown);font-size:12.5px;">🔑 首次使用提示：请填写您自己的 DeepSeek API Key（BYOK）</div>
-            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:3px;">本插件不包含任何内置/公共 API 额度。请在下方「🔑 我的 API 凭证 (BYOK)」填入您自己的 Key（仅保存在您本机，不上传、不向主模型暴露），或切换至已配置的 <code>claude-cli</code> / <code>dsh</code>。</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:3px;">本插件不含内置公共额度。大肥鱼可在下方填写您的本机 Key（0600 隔离保存）；龙娘 Astra 与 Claude 娘自动使用您本机的 Codex / AGY CLI。</div>
           </div>`
         : ''
     }
 
-    <!-- Empire Stage -->
+    <!-- Empire Stage (Monarch + 4 Minions 2x2) -->
     <div class="card stage">
       <div class="monarch-row">
         <div class="avatar-wrap monarch ${monarchActive ? 'working' : ''}" data-poke="monarch" title="点击与基米奶君主互动">
@@ -286,7 +377,7 @@ function render() {
         <div class="monarch-info">
           <div class="monarch-name">
             <span>${escapeHtml(cfg.monarchLabel || '基米奶君主 (Gemini)')}</span>
-            <span class="badge badge-crown">主智能体 / 最终审阅与修改</span>
+            <span class="badge badge-crown">主智能体 / 最终审阅与拍板</span>
             ${monarchCount > 0 ? `<span class="badge badge-muted">同级复核 ${monarchCount} 次</span>` : ''}
           </div>
           <div class="monarch-quote">${escapeHtml(getMonarchQuote(stats, cfg, creds))}</div>
@@ -294,8 +385,9 @@ function render() {
       </div>
 
       <div class="minions-grid">
+        <!-- 1. 小基米奶 -->
         <div class="minion-card">
-          <div class="avatar-wrap gemini ${geminiActive ? 'working' : ''}" data-poke="gemini" title="点击查看小基米奶工作差分">
+          <div class="avatar-wrap gemini ${geminiActive ? 'working' : ''}" data-poke="gemini" title="点击与小基米奶互动">
             ${renderAvatarImg(geminiActive ? 'gemini_work' : 'gemini_idle', '小基米奶')}
             <span class="avatar-state-pill">${geminiActive ? '速读中' : '待命'}</span>
           </div>
@@ -304,17 +396,18 @@ function render() {
               <span>🐾 小基米奶</span>
               <span class="badge badge-gemini">${geminiCount} 次</span>
             </div>
-            <div class="minion-desc">本家 ${escapeHtml(currentGeminiTier.label)} · 原生首选</div>
+            <div class="minion-desc">${escapeHtml(currentGeminiTier.label)} · 原生主力</div>
             <div class="minion-stat">
               <span class="status-dot online"></span>
-              <span>原生引擎随时待命</span>
+              <span>本家原生子智能体待命</span>
             </div>
             ${pokeQuotes.gemini ? `<div class="minion-bubble gemini">${escapeHtml(pokeQuotes.gemini)}</div>` : ''}
           </div>
         </div>
 
+        <!-- 2. DS娘大肥鱼 -->
         <div class="minion-card">
-          <div class="avatar-wrap fish ${fishActive ? 'working' : ''}" data-poke="fish" title="点击查看 DS娘大肥鱼工作差分">
+          <div class="avatar-wrap fish ${fishActive ? 'working' : ''}" data-poke="fish" title="点击与 DS娘大肥鱼互动">
             ${renderAvatarImg(fishActive ? 'ds_work' : 'ds_idle', 'DS娘大肥鱼')}
             <span class="avatar-state-pill">${fishActive ? '写奏折' : '待命'}</span>
           </div>
@@ -323,12 +416,52 @@ function render() {
               <span>🐋 DS娘 · 大肥鱼</span>
               <span class="badge badge-fish">${fishCount} 次</span>
             </div>
-            <div class="minion-desc">DeepSeek (${escapeHtml(cfg.deepseekEngine || 'deepseek-api')}) · ${cfg.allowControlledEdit ? '受控编辑已解锁' : '严格只读建议'}</div>
+            <div class="minion-desc">DeepSeek (${escapeHtml(cfg.deepseekEngine || 'deepseek-api')}) · ${cfg.allowControlledEdit ? '受控编辑已开' : '严格只读'}</div>
             <div class="minion-stat">
               <span class="status-dot ${health ? (health.ok ? 'online' : 'offline') : ''}"></span>
               <span>${health ? (health.ok ? `在线 · ${escapeHtml(health.version || 'OK')}` : '未就绪 / 待填 Key') : '点击“测活”检测'}</span>
             </div>
             ${pokeQuotes.fish ? `<div class="minion-bubble fish">${escapeHtml(pokeQuotes.fish)}</div>` : ''}
+          </div>
+        </div>
+
+        <!-- 3. 龙娘 Astra (Codex 秘密武器) -->
+        <div class="minion-card astra-card">
+          <div class="avatar-wrap astra ${astraActive ? 'working' : ''}" data-poke="astra" title="点击与龙娘 Astra 互动">
+            ${renderAvatarImg(astraActive ? 'astra_work' : 'astra_idle', '龙娘 Astra')}
+            <span class="avatar-state-pill">${astraActive ? '攻坚中' : '封印'}</span>
+          </div>
+          <div class="minion-meta">
+            <div class="minion-title">
+              <span>🐉 龙娘 · Astra</span>
+              <span class="badge badge-astra">秘密武器 · ${astraCount} 次</span>
+            </div>
+            <div class="minion-desc">Codex CLI · 仅限极难开发/建模攻关</div>
+            <div class="minion-stat">
+              <span class="status-dot ${astraHealth ? (astraHealth.ok ? 'online' : 'offline') : ''}"></span>
+              <span>${escapeHtml(astraStatusText)}</span>
+            </div>
+            ${pokeQuotes.astra ? `<div class="minion-bubble astra">${escapeHtml(pokeQuotes.astra)}</div>` : ''}
+          </div>
+        </div>
+
+        <!-- 4. Claude 娘 (AGY 原生二次审核) -->
+        <div class="minion-card claude-card">
+          <div class="avatar-wrap claude ${claudeActive ? 'working' : ''}" data-poke="claude" title="点击与 Claude 娘互动">
+            ${renderAvatarImg(claudeActive ? 'claude_work' : 'claude_idle', 'Claude 娘')}
+            <span class="avatar-state-pill">${claudeActive ? '审阅中' : '待命'}</span>
+          </div>
+          <div class="minion-meta">
+            <div class="minion-title">
+              <span>📖 Claude 娘</span>
+              <span class="badge badge-claude">二次审核 · ${claudeCount} 次</span>
+            </div>
+            <div class="minion-desc">${escapeHtml(cfg.claudeModel || 'claude-sonnet-5-5-medium')} · 细化备选</div>
+            <div class="minion-stat">
+              <span class="status-dot ${claudeHealth ? (claudeHealth.ok ? 'online' : 'offline') : ''}"></span>
+              <span>${escapeHtml(claudeQuotaText)}</span>
+            </div>
+            ${pokeQuotes.claude ? `<div class="minion-bubble claude">${escapeHtml(pokeQuotes.claude)}</div>` : ''}
           </div>
         </div>
       </div>
@@ -343,7 +476,7 @@ function render() {
       <div class="mode-pills">
         <button class="mode-pill ${cfg.routingMode === 'auto' ? 'active' : ''}" data-mode="auto">
           <div class="mode-pill-name">⚡ 自动均衡 (Auto)</div>
-          <div class="mode-pill-desc">默认优先小基米奶，>=4 项批量扇出或额度吃紧切大肥鱼</div>
+          <div class="mode-pill-desc">常规走小基米奶，>=2 路并行或额度吃紧切大肥鱼</div>
         </button>
         <button class="mode-pill ${cfg.routingMode === 'gemini_first' ? 'active' : ''}" data-mode="gemini_first">
           <div class="mode-pill-name">🐱 本家优先 (Gemini)</div>
@@ -360,7 +493,7 @@ function render() {
     <div class="card">
       <div class="metrics-grid">
         <div class="metric-box">
-          <div class="metric-label">总派发任务</div>
+          <div class="metric-label">${activeScope === 'workspace' ? '当前项目派发' : activeScope === 'session' ? '当前对话派发' : '全部派发任务'}</div>
           <div class="metric-value">${stats.total}</div>
         </div>
         <div class="metric-box">
@@ -372,20 +505,24 @@ function render() {
           <div class="metric-value">${formatDuration(stats.avgDurationMs)}</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">大肥鱼累计 Token</div>
-          <div class="metric-value">${formatTokens(dsTotalTokens)}</div>
+          <div class="metric-label">外援累计 Token</div>
+          <div class="metric-value">${formatTokens(externalTotalTokens)}</div>
         </div>
       </div>
 
       <div class="ratio-wrap">
         <div class="ratio-labels">
-          <span>🐾 小基米奶 ${geminiCount} (${stats.total ? geminiPct : 0}%)</span>
-          <span>🐋 大肥鱼 ${fishCount} (${stats.total ? fishPct : 0}%)</span>
-          <span>👑 同级复核 ${monarchCount} (${stats.total ? monarchPct : 0}%)</span>
+          <span>🐾 小基米奶 ${geminiCount}</span>
+          <span>🐋 大肥鱼 ${fishCount}</span>
+          <span>🐉 龙娘 ${astraCount}</span>
+          <span>📖 Claude娘 ${claudeCount}</span>
+          <span>👑 同级复核 ${monarchCount}</span>
         </div>
         <div class="ratio-bar">
           <div class="ratio-seg-gemini" style="width:${stats.total ? geminiPct : 0}%"></div>
           <div class="ratio-seg-fish" style="width:${stats.total ? fishPct : 0}%"></div>
+          <div class="ratio-seg-astra" style="width:${stats.total ? astraPct : 0}%"></div>
+          <div class="ratio-seg-claude" style="width:${stats.total ? claudePct : 0}%"></div>
           <div class="ratio-seg-monarch" style="width:${stats.total ? monarchPct : 0}%"></div>
         </div>
       </div>
@@ -429,21 +566,49 @@ function render() {
     <div class="card">
       <div class="section-head">
         <span class="section-title">📜 奏折与任务分发流</span>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <div class="filter-tabs">
-            <button class="filter-tab ${currentFilter === 'all' ? 'active' : ''}" data-filter="all">全部 (${tasks.length})</button>
-            <button class="filter-tab ${currentFilter === 'running' ? 'active' : ''}" data-filter="running">执行中 (${stats.running})</button>
-            <button class="filter-tab ${currentFilter === 'little_gemini' ? 'active' : ''}" data-filter="little_gemini">小基米奶</button>
-            <button class="filter-tab ${currentFilter === 'fat_fish' ? 'active' : ''}" data-filter="fat_fish">大肥鱼</button>
-          </div>
-          ${tasks.length > 0 ? `<button class="btn" id="btn-clear" title="清空已结束的历史记录">🧹</button>` : ''}
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-compact" id="btn-prune" title="立即清理超过保留期的旧记录、超时僵尸任务与孤儿临时文件">🧼 清理缓存</button>
+          ${tasks.length > 0 ? `<button class="btn btn-compact" id="btn-clear" title="清空当前视图下已结束的历史记录">🧹 清本视图</button>` : ''}
         </div>
+      </div>
+
+      <!-- Scope Switcher -->
+      <div class="scope-bar">
+        <div class="scope-pills">
+          <button class="scope-pill ${activeScope === 'workspace' ? 'active' : ''}" data-scope="workspace" title="${escapeHtml(scopeInfo.workspacePath || '当前项目')}">
+            📁 当前项目${scopeInfo.workspaceName ? ` (${escapeHtml(scopeInfo.workspaceName)})` : ''}
+          </button>
+          <button class="scope-pill ${activeScope === 'session' ? 'active' : ''}" data-scope="session" title="仅显示当前对话会话的分发记录">
+            💬 当前对话
+          </button>
+          <button class="scope-pill ${activeScope === 'all' ? 'active' : ''}" data-scope="all" title="查看所有项目历史记录">
+            🌐 全部 (${globalTotal})
+          </button>
+        </div>
+        <div class="scope-meta">
+          <span>保留 ${cfg.ledgerRetentionDays || 7} 天 / 上限 ${cfg.maxLedgerEntries || 100} 条</span>
+        </div>
+      </div>
+
+      <div class="filter-tabs" style="margin-bottom:4px;">
+        <button class="filter-tab ${currentFilter === 'all' ? 'active' : ''}" data-filter="all">全部 (${tasks.length})</button>
+        <button class="filter-tab ${currentFilter === 'running' ? 'active' : ''}" data-filter="running">执行中 (${stats.running})</button>
+        <button class="filter-tab ${currentFilter === 'little_gemini' ? 'active' : ''}" data-filter="little_gemini">小基米奶</button>
+        <button class="filter-tab ${currentFilter === 'fat_fish' ? 'active' : ''}" data-filter="fat_fish">大肥鱼</button>
+        <button class="filter-tab ${currentFilter === 'astra_dragon' ? 'active' : ''}" data-filter="astra_dragon">🐉 龙娘</button>
+        <button class="filter-tab ${currentFilter === 'claude_reviewer' ? 'active' : ''}" data-filter="claude_reviewer">📖 Claude娘</button>
       </div>
 
       <div class="task-list">
         ${
           filteredTasks.length === 0
-            ? `<div class="empty-state">暂无匹配的分发记录。让基米奶君主派发一个小任务试试吧喵~</div>`
+            ? `<div class="empty-state">
+                当前视图暂无分发记录。${
+                  activeScope !== 'all' && globalTotal > 0
+                    ? `其他项目共有 ${globalTotal} 条历史记录，可点击上方「🌐 全部」查看。`
+                    : '让基米奶君主派发一个任务试试吧喵~'
+                }
+              </div>`
             : filteredTasks
                 .map((t) => {
                   const isOpen = expandedTaskIds.has(t.id);
@@ -464,6 +629,7 @@ function render() {
                             <span>·</span>
                             <span>${formatTime(t.createdAt)}</span>
                             ${t.durationMs ? `<span>· ${formatDuration(t.durationMs)}</span>` : ''}
+                            ${activeScope === 'all' && t.workspaceName ? `<span class="badge badge-muted">📁 ${escapeHtml(t.workspaceName)}</span>` : ''}
                             ${t.batchId ? `<span class="badge badge-muted">批次 ${escapeHtml(t.batchId)}</span>` : ''}
                           </div>
                         </div>
@@ -471,7 +637,7 @@ function render() {
                       <div class="task-right">
                         ${renderPermissionBadge(t.permissionMode, t.workerType)}
                         ${renderStatusBadge(t.status)}
-                        ${canCancel ? `<button class="btn btn-danger" data-cancel-task="${escapeHtml(t.id)}">中止</button>` : ''}
+                        ${canCancel ? `<button class="btn btn-compact btn-danger" data-cancel-task="${escapeHtml(t.id)}">中止</button>` : ''}
                       </div>
                     </div>
                     ${
@@ -481,9 +647,9 @@ function render() {
                             ${t.prompt ? `<div><div class="detail-label">下达指令</div><pre class="detail-pre">${escapeHtml(t.prompt)}</pre></div>` : ''}
                             ${
                               t.resultPreview || t.summary
-                                ? `<div><div class="detail-label">简明结果 / 修改建议</div><pre class="detail-pre">${escapeHtml(t.resultPreview || t.summary)}</pre></div>`
+                                ? `<div><div class="detail-label">简明结果 / 审阅意见</div><pre class="detail-pre">${escapeHtml(t.resultPreview || t.summary)}</pre></div>`
                                 : t.status === 'completed'
-                                  ? `<div><div class="detail-label">简明结果 / 修改建议</div><pre class="detail-pre">（该任务已完成，未附带文本摘要）</pre></div>`
+                                  ? `<div><div class="detail-label">简明结果 / 审阅意见</div><pre class="detail-pre">（该任务已完成，未附带文本摘要）</pre></div>`
                                   : ''
                             }
                             ${t.diffSummary ? `<div><div class="detail-label">受控编辑变更摘要</div><pre class="detail-pre">${escapeHtml(t.diffSummary)}</pre></div>` : ''}
@@ -502,12 +668,12 @@ function render() {
     <div class="card">
       <details class="settings-box" id="drawer-settings" ${openDrawers.settings ? 'open' : ''}>
         <summary>
-          <span>⚙️ 帝国律法与高级配置（本家模型 · 大肥鱼引擎 · 权限锁 · 并发）</span>
+          <span>⚙️ 帝国律法与高级配置（本家档位 · 龙娘 · Claude娘 · 缓存策略）</span>
           <span style="font-size:11px;color:var(--text-tertiary);">点击展开</span>
         </summary>
         <div class="settings-grid">
           <div class="field" style="grid-column:1 / -1;">
-            <label>🐾 本家小基米奶默认模型（Gemini 子智能体档位）</label>
+            <label>🐾 本家小基米奶默认模型（已同步最新 AGY 模型目录）</label>
             <select id="cfg-gemini-tier">
               ${geminiTiers
                 .map(
@@ -517,8 +683,10 @@ function render() {
                 .join('')}
             </select>
           </div>
+
+          <div class="settings-divider">🐋 DS娘大肥鱼设置</div>
           <div class="field">
-            <label>🐋 大肥鱼接入引擎通道</label>
+            <label>接入引擎通道</label>
             <select id="cfg-engine">
               <option value="deepseek-api" ${cfg.deepseekEngine === 'deepseek-api' ? 'selected' : ''}>deepseek-api（直连极速 · 推荐 BYOK）</option>
               <option value="claude-cli" ${cfg.deepseekEngine === 'claude-cli' ? 'selected' : ''}>claude-cli（多轮只读代理）</option>
@@ -527,14 +695,72 @@ function render() {
           </div>
           <div class="field">
             <label>模型覆盖（留空使用通道默认）</label>
-            <input type="text" id="cfg-model" placeholder="如 deepseek-chat / deepseek-flash" value="${escapeHtml(cfg.deepseekModelOverride || '')}" />
+            <input type="text" id="cfg-model" placeholder="如 deepseek-chat / deepseek-reasoner" value="${escapeHtml(cfg.deepseekModelOverride || '')}" />
+          </div>
+
+          <div class="settings-divider">🐉 龙娘 Astra（Codex 秘密武器）与 📖 Claude 娘设置</div>
+          <div class="field">
+            <label>龙娘模型覆盖（留空沿用本机 ~/.codex/config.toml）</label>
+            <input type="text" id="cfg-astra-model" placeholder="留空自动沿用本地 Codex 默认模型" value="${escapeHtml(cfg.astraModelOverride || '')}" />
+          </div>
+          <div class="field">
+            <label>龙娘推理强度 (reasoning_effort)</label>
+            <select id="cfg-astra-effort">
+              ${['low', 'medium', 'high', 'xhigh']
+                .map(
+                  (ef) =>
+                    `<option value="${ef}" ${(cfg.astraReasoningEffort || 'high') === ef ? 'selected' : ''}>${ef}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>Claude 娘默认审阅模型（AGY 原生独立额度）</label>
+            <select id="cfg-claude-model">
+              ${claudeModels
+                .map(
+                  (m) =>
+                    `<option value="${escapeHtml(m)}" ${(cfg.claudeModel || 'claude-sonnet-5-5-medium') === m ? 'selected' : ''}>${escapeHtml(m)}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>龙娘单任务超时 (秒，30~600)</label>
+            <input type="number" id="cfg-astra-timeout" min="30" max="600" value="${Math.round((cfg.astraTimeoutMs || 300000) / 1000)}" />
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-text">Claude 娘调用完自动清理临时 CLI 对话（推荐开启）</div>
+              <div class="toggle-hint">自动执行 agy conversations clean --yes 回收临时会话，避免污染历史对话列表</div>
+            </div>
+            <input type="checkbox" id="cfg-claude-autoclean" ${cfg.claudeAutoCleanSession !== false ? 'checked' : ''} />
+          </div>
+
+          <div class="settings-divider">📜 奏折流隔离、并发与定期缓存清理</div>
+          <div class="field">
+            <label>奏折流默认视图作用域</label>
+            <select id="cfg-default-scope">
+              <option value="workspace" ${(cfg.defaultStreamScope || 'workspace') === 'workspace' ? 'selected' : ''}>📁 仅当前项目（推荐）</option>
+              <option value="session" ${cfg.defaultStreamScope === 'session' ? 'selected' : ''}>💬 仅当前对话</option>
+              <option value="all" ${cfg.defaultStreamScope === 'all' ? 'selected' : ''}>🌐 全部历史项目</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>定期清理保留天数 (1~90 天)</label>
+            <input type="number" id="cfg-retention-days" min="1" max="90" value="${cfg.ledgerRetentionDays || 7}" />
+          </div>
+          <div class="field">
+            <label>账本上限条数 (20~500)</label>
+            <input type="number" id="cfg-max-entries" min="20" max="500" value="${cfg.maxLedgerEntries || 100}" />
           </div>
           <div class="field">
             <label>并行扇出并发上限 (1~8)</label>
             <input type="number" id="cfg-concurrency" min="1" max="8" value="${cfg.maxConcurrency || 3}" />
           </div>
           <div class="field">
-            <label>单任务超时时间 (秒)</label>
+            <label>大肥鱼单任务超时 (秒)</label>
             <input type="number" id="cfg-timeout" min="15" max="600" value="${Math.round((cfg.taskTimeoutMs || 120000) / 1000)}" />
           </div>
           <div class="field">
@@ -544,8 +770,8 @@ function render() {
 
           <div class="toggle-row">
             <div>
-              <div class="toggle-text">允许大肥鱼受控编辑模式（默认关闭）</div>
-              <div class="toggle-hint">关闭时物理锁定只读，修改与审阅严格交由基米奶君主或同级高配模型</div>
+              <div class="toggle-text">允许外援受控编辑模式（默认关闭 · 全局安全锁）</div>
+              <div class="toggle-hint">关闭时大肥鱼 / 龙娘 / Claude 娘物理锁定只读，最终改写严格由基米奶君主拍板</div>
             </div>
             <input type="checkbox" id="cfg-allow-edit" ${cfg.allowControlledEdit ? 'checked' : ''} />
           </div>
@@ -553,7 +779,7 @@ function render() {
           <div class="toggle-row">
             <div>
               <div class="toggle-text">自动额度阈值联动（预留位）</div>
-              <div class="toggle-hint">当本家剩余额度低于 ${cfg.quotaPolicy?.switchToDeepSeekBelowPct ?? 30}% 自动切大肥鱼（后续细化对接）</div>
+              <div class="toggle-hint">当本家剩余额度低于 ${cfg.quotaPolicy?.switchToDeepSeekBelowPct ?? 30}% 自动切大肥鱼</div>
             </div>
             <input type="checkbox" id="cfg-quota-enabled" ${cfg.quotaPolicy?.enabled ? 'checked' : ''} />
           </div>
@@ -596,6 +822,7 @@ function bindEvents() {
   document.getElementById('btn-refresh')?.addEventListener('click', () => refreshState(true));
   document.getElementById('btn-health')?.addEventListener('click', checkHealth);
   document.getElementById('btn-clear')?.addEventListener('click', clearHistory);
+  document.getElementById('btn-prune')?.addEventListener('click', pruneCacheNow);
   document.getElementById('btn-save-cfg')?.addEventListener('click', saveConfig);
   document.getElementById('btn-save-sec')?.addEventListener('click', saveApiSecrets);
   document.getElementById('btn-clear-sec')?.addEventListener('click', clearApiSecrets);
@@ -607,7 +834,6 @@ function bindEvents() {
     openDrawers.settings = Boolean(e.target.open);
   });
 
-  // 标记表单脏值保护：用户开始修改后防止后台轮询冲掉草稿，直到保存或手动刷新
   document.querySelectorAll('input, select, textarea').forEach((el) => {
     el.addEventListener('input', () => {
       isFormDirty = true;
@@ -635,6 +861,16 @@ function bindEvents() {
 
   document.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => switchMode(btn.getAttribute('data-mode')));
+  });
+
+  document.querySelectorAll('[data-scope]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextScope = btn.getAttribute('data-scope');
+      if (!nextScope || nextScope === getEffectiveScope()) return;
+      selectedScope = nextScope;
+      expandedTaskIds.clear();
+      await refreshState(false);
+    });
   });
 
   document.querySelectorAll('[data-filter]').forEach((btn) => {
@@ -673,7 +909,6 @@ function schedulePolling() {
     return;
   }
   const desiredMs = state?.stats?.running > 0 ? 1500 : 3000;
-  // 仅当轮询间隔或开关状态真正变化时才重建定时器，避免点击展开/互动重绘不断重置计时器
   if (pollTimer && currentPollIntervalMs === desiredMs) return;
   if (pollTimer) clearInterval(pollTimer);
   currentPollIntervalMs = desiredMs;
@@ -703,7 +938,10 @@ async function refreshState(withToast = false, silentDiff = false) {
     if (silentDiff) isPollingInFlight = true;
     else setBusy(true);
 
-    const res = await app.callServerTool({ name: 'app_get_dashboard_state', arguments: { limit: 60 } });
+    const res = await app.callServerTool({
+      name: 'app_get_dashboard_state',
+      arguments: getStateQueryArgs(),
+    });
     const nextState = res?.structuredContent;
     if (!nextState) return;
 
@@ -752,18 +990,24 @@ async function switchMode(mode) {
 async function checkHealth() {
   try {
     setBusy(true);
-    triggerBoost('fish', '正在向 DS娘大肥鱼发送心跳探测信号...', 2500);
-    showToast('正在检测大肥鱼通道...');
-    const res = await app.callServerTool({ name: 'app_check_health', arguments: {} });
+    triggerBoost('fish', '正在探测大肥鱼、龙娘与 Claude 娘全通道状态...', 2500);
+    showToast('正在全通道测活...');
+    const res = await app.callServerTool({
+      name: 'app_check_health',
+      arguments: { scope: getEffectiveScope(), workspaceKey: selectedWorkspaceKey || undefined },
+    });
     isBusy = false;
     if (res?.structuredContent?.state) {
       state = res.structuredContent.state;
       render();
-    } else if (res?.structuredContent?.health) {
-      state = { ...(state || {}), health: res.structuredContent.health };
-      render();
     }
-    showToast(res?.structuredContent?.health?.ok ? 'DS娘大肥鱼在线！' : '大肥鱼通道未就绪，请检查凭证或 CLI');
+    const ch = res?.structuredContent?.channelsHealth || {};
+    const statusParts = [
+      `大肥鱼:${ch.deepseek?.ok ? '✅' : '⚠️'}`,
+      `龙娘:${ch.astra?.ok ? '✅' : '⚠️'}`,
+      `Claude娘:${ch.claude?.ok ? '✅' : '⚠️'}`,
+    ];
+    showToast(`测活完成 · ${statusParts.join(' ')}`);
   } catch (err) {
     showToast(`测活失败: ${err?.message || err}`);
   } finally {
@@ -828,30 +1072,66 @@ async function cancelTask(taskId) {
 
 async function clearHistory() {
   try {
-    const res = await app.callServerTool({ name: 'app_clear_history', arguments: {} });
+    const scope = getEffectiveScope();
+    const res = await app.callServerTool({
+      name: 'app_clear_history',
+      arguments: { scope, workspaceKey: selectedWorkspaceKey || undefined },
+    });
     if (res?.structuredContent?.state) {
       state = res.structuredContent.state;
       expandedTaskIds.clear();
       render();
-      showToast('已清理历史战绩');
+      showToast(`已清理本视图 ${res.structuredContent.removed ?? 0} 条记录`);
     }
   } catch (err) {
     showToast(`清理失败: ${err?.message || err}`);
   }
 }
 
+async function pruneCacheNow() {
+  try {
+    setBusy(true);
+    const res = await app.callServerTool({
+      name: 'app_prune_cache',
+      arguments: { scope: getEffectiveScope(), workspaceKey: selectedWorkspaceKey || undefined },
+    });
+    isBusy = false;
+    if (res?.structuredContent?.state) {
+      state = res.structuredContent.state;
+      render();
+    }
+    const cs = res?.structuredContent?.cacheSummary || {};
+    showToast(
+      `缓存清理完成：过期 ${cs.prunedExpired || 0} / 僵尸 ${cs.archivedStaleRunning || 0} / 残留文件 ${cs.removedFiles || 0}`
+    );
+  } catch (err) {
+    showToast(`缓存清理失败: ${err?.message || err}`);
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function saveConfig() {
-  const geminiSubagentTier = document.getElementById('cfg-gemini-tier')?.value || 'hydrogen';
+  const geminiSubagentTier = document.getElementById('cfg-gemini-tier')?.value || 'helium';
   const maxConcurrency = Number(document.getElementById('cfg-concurrency')?.value || 3);
   const timeoutSec = Number(document.getElementById('cfg-timeout')?.value || 120);
   const maxTurns = Number(document.getElementById('cfg-maxturns')?.value || 6);
   const deepseekEngine = document.getElementById('cfg-engine')?.value || 'deepseek-api';
   const deepseekModelOverride = document.getElementById('cfg-model')?.value?.trim() || '';
+  const astraModelOverride = document.getElementById('cfg-astra-model')?.value?.trim() || '';
+  const astraReasoningEffort = document.getElementById('cfg-astra-effort')?.value || 'high';
+  const astraTimeoutSec = Number(document.getElementById('cfg-astra-timeout')?.value || 300);
+  const claudeModel = document.getElementById('cfg-claude-model')?.value || 'claude-sonnet-5-5-medium';
+  const claudeAutoCleanSession = Boolean(document.getElementById('cfg-claude-autoclean')?.checked);
+  const defaultStreamScope = document.getElementById('cfg-default-scope')?.value || 'workspace';
+  const ledgerRetentionDays = Number(document.getElementById('cfg-retention-days')?.value || 7);
+  const maxLedgerEntries = Number(document.getElementById('cfg-max-entries')?.value || 100);
   const allowControlledEdit = Boolean(document.getElementById('cfg-allow-edit')?.checked);
   const quotaEnabled = Boolean(document.getElementById('cfg-quota-enabled')?.checked);
 
   try {
     isFormDirty = false;
+    selectedScope = defaultStreamScope;
     await app.callServerTool({
       name: 'router_set_policy',
       arguments: {
@@ -861,6 +1141,14 @@ async function saveConfig() {
         maxTurns,
         deepseekEngine,
         deepseekModelOverride,
+        astraModelOverride,
+        astraReasoningEffort,
+        astraTimeoutMs: astraTimeoutSec * 1000,
+        claudeModel,
+        claudeAutoCleanSession,
+        defaultStreamScope,
+        ledgerRetentionDays,
+        maxLedgerEntries,
         allowControlledEdit,
         quotaPolicy: { enabled: quotaEnabled },
       },

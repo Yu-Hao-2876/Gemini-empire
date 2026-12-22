@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { Store, GEMINI_SUBAGENT_TIERS } from './store.mjs';
+import { Store, GEMINI_SUBAGENT_TIERS, normalizeWorkspacePath } from './store.mjs';
 import { recommendRoute } from './router.mjs';
 import { TaskRunner } from './runner.mjs';
 import { resolveDeepSeekApiConfig } from './adapters/deepseek-api.mjs';
+import { ALLOWED_AGY_CLAUDE_MODELS } from './adapters/agy-claude.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,22 +21,68 @@ const PLUGIN_ROOT =
     : path.resolve(__dirname, '..', '..'));
 
 const DASHBOARD_URI = 'ui://gemini-empire/dashboard.html';
+const SERVER_SESSION_ID = `ses_${crypto.randomBytes(4).toString('hex')}`;
 
 const store = new Store();
 const runner = new TaskRunner(store);
 
-let cachedHealth = null;
+let cachedHealth = null; // deepseek 健康状态（兼容旧字段）
+let cachedChannelsHealth = { deepseek: null, astra: null, claude: null };
+let activeWorkspace = normalizeWorkspacePath(process.cwd());
+let activeSessionId = SERVER_SESSION_ID;
 
-function buildDashboardState(limit = 60) {
+function touchScopeContext({ cwd, workspacePath, sessionId } = {}) {
+  const candidateWs = workspacePath || cwd;
+  if (candidateWs && String(candidateWs).trim()) {
+    const ws = normalizeWorkspacePath(candidateWs);
+    if (ws.workspaceKey) activeWorkspace = ws;
+  }
+  if (sessionId && String(sessionId).trim()) {
+    activeSessionId = String(sessionId).trim();
+  }
+  return {
+    workspacePath: activeWorkspace.workspacePath,
+    workspaceKey: activeWorkspace.workspaceKey,
+    workspaceName: activeWorkspace.workspaceName,
+    sessionId: activeSessionId,
+  };
+}
+
+function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
   const config = store.getConfig();
-  const stats = store.getStats();
-  const tasks = store.listTasks({ limit });
   const activeTaskIds = runner.getActiveTaskIds();
+  // 定期轻量维护（内部自带 10 分钟节流，零常驻定时器）
+  const cacheSummary = store.pruneCache({ activeTaskIds });
+
+  const effectiveScope = ['workspace', 'session', 'all'].includes(scope)
+    ? scope
+    : config.defaultStreamScope || 'workspace';
+  const effectiveWorkspaceKey = workspaceKey || activeWorkspace.workspaceKey;
+
+  const stats = store.getStats({
+    scope: effectiveScope,
+    workspaceKey: effectiveWorkspaceKey,
+    sessionId: activeSessionId,
+  });
+  const globalStats = store.getStats({ scope: 'all' });
+  const tasks = store.listTasks({
+    limit,
+    scope: effectiveScope,
+    workspaceKey: effectiveWorkspaceKey,
+    sessionId: activeSessionId,
+  });
+  const workspaces = store.listWorkspaces();
   const apiResolved = resolveDeepSeekApiConfig(store);
   const secretsSummary = store.getSafeSecretsSummary();
 
-  // 轻量状态指纹，供控制面板后台轮询按需重绘（零闪烁、不打断输入）
   const latestTaskSig = tasks[0] ? `${tasks[0].id}:${tasks[0].status}:${tasks[0].updatedAt}` : 'empty';
+  const astraSig = cachedChannelsHealth.astra
+    ? `${cachedChannelsHealth.astra.ok ? 1 : 0}:${cachedChannelsHealth.astra.model || ''}`
+    : 'none';
+  const claudeSig = cachedChannelsHealth.claude
+    ? `${cachedChannelsHealth.claude.ok ? 1 : 0}:${cachedChannelsHealth.claude.quota?.claudeWeeklyPct ?? ''}`
+    : 'none';
+
   const revision = [
     config.routingMode,
     config.geminiSubagentTier,
@@ -44,15 +92,28 @@ function buildDashboardState(limit = 60) {
     config.taskTimeoutMs,
     config.maxTurns,
     config.deepseekModelOverride || '',
+    config.astraModelOverride || '',
+    config.astraReasoningEffort || '',
+    config.claudeModel || '',
+    config.claudeAutoCleanSession ? 1 : 0,
+    config.defaultStreamScope || 'workspace',
+    config.ledgerRetentionDays || 7,
+    config.maxLedgerEntries || 100,
+    effectiveScope,
+    effectiveWorkspaceKey,
+    activeSessionId,
     stats.total,
     stats.running,
     stats.completed,
     stats.failed,
+    globalStats.total,
     activeTaskIds.join(','),
     latestTaskSig,
     apiResolved.source,
     apiResolved.maskedKey,
     cachedHealth ? `${cachedHealth.ok ? 1 : 0}:${cachedHealth.version || ''}` : 'none',
+    astraSig,
+    claudeSig,
   ].join('|');
 
   return {
@@ -60,10 +121,21 @@ function buildDashboardState(limit = 60) {
     revision,
     config,
     geminiTiers: Object.values(GEMINI_SUBAGENT_TIERS),
+    claudeModels: ALLOWED_AGY_CLAUDE_MODELS,
+    scopeInfo: {
+      scope: effectiveScope,
+      workspaceKey: effectiveWorkspaceKey,
+      workspacePath: activeWorkspace.workspacePath,
+      workspaceName: activeWorkspace.workspaceName,
+      sessionId: activeSessionId,
+      workspaces,
+    },
     stats,
+    globalTotal: globalStats.total,
+    cacheSummary,
     activeTaskIds,
     health: cachedHealth,
-    // 仅暴露脱敏状态与来源，绝不传输明文 API Key
+    channelsHealth: cachedChannelsHealth,
     apiCredentials: {
       configured: apiResolved.configured,
       source: apiResolved.source,
@@ -94,9 +166,9 @@ function formatDuration(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-function formatTaskResultText(res, title) {
+function formatWorkerTaskResultText(res, title, { icon, label, heading }) {
   if (!res.ok) {
-    return `❌ 大肥鱼任务执行失败（${title}）\n- 任务 ID: ${res.taskId || 'N/A'}\n- 错误原因: ${res.error}`;
+    return `❌ ${label}任务执行失败（${title}）\n- 任务 ID: ${res.taskId || 'N/A'}\n- 错误原因: ${res.error}`;
   }
   const u = res.usage || {};
   const tokenInfo = res.usage
@@ -104,15 +176,18 @@ function formatTaskResultText(res, title) {
     : 'N/A';
 
   const lines = [
-    `🐋 大肥鱼已完成任务：${title}`,
+    `${icon} ${label}已完成任务：${title}`,
     `- 任务 ID: ${res.taskId} | 模型: ${res.model} | 耗时: ${formatDuration(res.durationMs)} | Tokens: ${tokenInfo}`,
   ];
 
+  if (res.sessionCleaned) {
+    lines.push('- 临时会话清理: ✅ 已自动清理临时 CLI 对话记录');
+  }
   if (res.permissionDenials && res.permissionDenials.length > 0) {
     lines.push(`- 沙箱拦截写操作次数: ${res.permissionDenials.length}（已按只读策略拦截）`);
   }
 
-  lines.push('', '### 大肥鱼回报（分析与修改建议）', res.text || '（无输出内容）');
+  lines.push('', `### ${heading}`, res.text || '（无输出内容）');
 
   if (res.diffSummary) {
     lines.push('', '### 受控编辑变更摘要（请君主复核）', '```text', res.diffSummary, '```');
@@ -123,7 +198,7 @@ function formatTaskResultText(res, title) {
 
 const server = new McpServer({
   name: 'gemini-empire',
-  version: '1.1.0',
+  version: '1.2.0',
 });
 
 // 1. 注册可视化控制台 UI 资源
@@ -132,7 +207,8 @@ server.registerResource(
   DASHBOARD_URI,
   {
     title: '猫猫帝国 · Gemini 多智能体控制台',
-    description: '实时查看基米奶君主、小基米奶（Gemini）与大肥鱼（DeepSeek）任务分发状态、BYOK 凭证配置与模式切换',
+    description:
+      '实时查看基米奶君主、小基米奶（Gemini）、大肥鱼（DeepSeek）、龙娘 Astra（Codex 秘密武器）与 Claude 娘（AGY 二次审核）任务分发状态与缓存清理',
     mimeType: 'text/html;profile=mcp-app',
     _meta: {
       ui: {
@@ -157,9 +233,10 @@ server.registerTool(
   {
     title: '猫猫帝国控制台',
     description:
-      '打开或刷新猫猫帝国（Gemini Empire）多智能体可视化控制面板，展示基米奶君主、小基米奶（Gemini）与大肥鱼（DeepSeek）的任务分发占比、BYOK API 凭证设置、实时队列与路由模式开关。',
+      '打开或刷新猫猫帝国（Gemini Empire）多智能体可视化控制面板，展示基米奶君主、小基米奶、大肥鱼、龙娘 Astra 与 Claude 娘的任务分发状态、实时队列、项目隔离视图与路由开关。',
     inputSchema: {
       limit: z.number().int().min(10).max(200).optional().describe('加载的历史任务条数，默认 60'),
+      cwd: z.string().optional().describe('可选：当前工作区目录路径，用于锁定“当前项目”奏折视图'),
     },
     _meta: {
       ui: {
@@ -173,16 +250,27 @@ server.registerTool(
       },
     },
   },
-  async ({ limit } = {}) => {
-    cachedHealth = await runner.checkHealth();
-    const state = buildDashboardState(limit || 60);
+  async ({ limit, cwd } = {}) => {
+    if (cwd) touchScopeContext({ cwd });
+    cachedChannelsHealth = await runner.checkAllHealth();
+    cachedHealth = cachedChannelsHealth.deepseek;
+    const state = buildDashboardState({ limit: limit || 60 });
     const s = state.stats;
+    const astraH = cachedChannelsHealth.astra;
+    const claudeH = cachedChannelsHealth.claude;
+    const claudeQuotaTxt =
+      claudeH?.quota?.claudeWeeklyPct != null
+        ? ` (周余 ${claudeH.quota.claudeWeeklyPct}% / 5h余 ${claudeH.quota.claudeFiveHourPct ?? '?'}%)`
+        : '';
+
     const summary = [
-      `👑 猫猫帝国控制台已就绪`,
-      `- 当前路由模式: ${state.config.routingMode} | 默认权限: ${state.config.defaultPermissionMode} | 并发上限: ${state.config.maxConcurrency}`,
-      `- 任务统计: 总计 ${s.total}（运行中 ${s.running} / 成功率 ${s.successRate}%）`,
-      `- 成员战绩: 小基米奶(Gemini) ${s.byWorker.little_gemini} 次 | 大肥鱼(DeepSeek) ${s.byWorker.fat_fish} 次 | 同级高配复核 ${s.byWorker.monarch_peer} 次`,
-      `- 大肥鱼通道 (${state.config.deepseekEngine}): ${cachedHealth?.ok ? `✅ 在线 (${cachedHealth.version})` : `⚠️ ${cachedHealth?.message || '尚未配置用户 API 凭证'}`}`,
+      `👑 猫猫帝国控制台已就绪（视图: ${state.scopeInfo.scope} · 项目: ${state.scopeInfo.workspaceName || '全部'}）`,
+      `- 当前路由模式: ${state.config.routingMode} | 本家档位: ${state.config.geminiSubagentTier} | 并发上限: ${state.config.maxConcurrency}`,
+      `- 当前视图战绩: 总计 ${s.total}（运行中 ${s.running} / 成功率 ${s.successRate}%）`,
+      `- 成员计数: 小基米奶 ${s.byWorker.little_gemini} | 大肥鱼 ${s.byWorker.fat_fish} | 龙娘 ${s.byWorker.astra_dragon} | Claude娘 ${s.byWorker.claude_reviewer} | 同级复核 ${s.byWorker.monarch_peer}`,
+      `- 大肥鱼 (${state.config.deepseekEngine}): ${cachedHealth?.ok ? `✅ 在线 (${cachedHealth.version})` : `⚠️ ${cachedHealth?.message || '尚未配置 API 凭证'}`}`,
+      `- 龙娘 Astra (Codex · 秘密武器): ${astraH?.ok ? `✅ 就绪 (${astraH.model || astraH.version})` : `⚠️ ${astraH?.message || '未检测到 Codex CLI'}`}`,
+      `- Claude 娘 (AGY · 二次审核): ${claudeH?.ok ? `✅ 就绪 (${claudeH.model})${claudeQuotaTxt}` : `⚠️ ${claudeH?.message || '未检测到 AGY CLI'}`}`,
     ].join('\n');
 
     return {
@@ -198,7 +286,7 @@ server.registerTool(
   {
     title: '获取多智能体路由状态与建议',
     description:
-      '查询猫猫帝国当前路由模式、统计数据，并针对指定任务类型给出最优派发目标建议（小基米奶 Gemini vs 大肥鱼 DeepSeek vs 君主同级模型）。',
+      '查询猫猫帝国当前路由模式、统计数据，并针对指定任务类型给出最优派发目标建议（小基米奶 Gemini / 大肥鱼 DeepSeek / Claude 娘二次审核 / 龙娘 Astra 秘密武器 / 君主同级）。',
     inputSchema: {
       taskKind: z
         .enum([
@@ -208,6 +296,8 @@ server.registerTool(
           'local_edit_and_test',
           'modular_dev',
           'code_review_or_edit',
+          'extreme_dev_or_modeling',
+          'secondary_review_or_refine',
         ])
         .optional()
         .describe('即将执行的任务类型'),
@@ -220,7 +310,11 @@ server.registerTool(
   },
   async ({ taskKind = 'read_analyze', batchSize = 1, quotaPressure = 'normal' } = {}) => {
     const config = store.getConfig();
-    const stats = store.getStats();
+    const stats = store.getStats({
+      scope: config.defaultStreamScope || 'workspace',
+      workspaceKey: activeWorkspace.workspaceKey,
+      sessionId: activeSessionId,
+    });
     const apiResolved = resolveDeepSeekApiConfig(store);
     const recommendation = recommendRoute({
       config,
@@ -228,6 +322,8 @@ server.registerTool(
       batchSize,
       quotaPressure,
       hasByokConfigured: apiResolved.configured,
+      hasCodexAvailable: cachedChannelsHealth.astra ? cachedChannelsHealth.astra.ok : true,
+      hasClaudeAvailable: cachedChannelsHealth.claude ? cachedChannelsHealth.claude.ok : true,
     });
     const payload = { config, stats, recommendation };
 
@@ -236,7 +332,7 @@ server.registerTool(
       `- 推荐方式: ${recommendation.recommendedTool}`,
       `- 权限边界: ${recommendation.permissionMode}`,
       `- 决策依据: ${recommendation.reason}`,
-      `- 当前模式: ${config.routingMode} | 总计分发 ${stats.total} 次（小基米奶 ${stats.byWorker.little_gemini} / 大肥鱼 ${stats.byWorker.fat_fish}）`,
+      `- 当前模式: ${config.routingMode} | 当前项目分发 ${stats.total} 次（小基米奶 ${stats.byWorker.little_gemini} / 大肥鱼 ${stats.byWorker.fat_fish} / 龙娘 ${stats.byWorker.astra_dragon} / Claude娘 ${stats.byWorker.claude_reviewer}）`,
     ].join('\n');
 
     return {
@@ -252,10 +348,12 @@ server.registerTool(
   {
     title: '调整多智能体路由策略',
     description:
-      '修改猫猫帝国路由模式（auto / gemini_first / eco_deepseek）、外部引擎通道、并发上限、超时、默认权限或受控编辑安全锁。',
+      '修改猫猫帝国路由模式、本家档位、大肥鱼/龙娘/Claude 娘参数、安全锁、默认视图作用域或缓存保留天数。',
     inputSchema: {
       routingMode: z.enum(['auto', 'gemini_first', 'eco_deepseek']).optional(),
-      geminiSubagentTier: z.enum(['hydrogen', 'flash_lite', 'pro', 'monarch_inherit']).optional(),
+      geminiSubagentTier: z
+        .enum(['helium', 'hydrogen', 'flash_lite', 'carbon', 'pro', 'monarch_inherit'])
+        .optional(),
       defaultPermissionMode: z.enum(['read_only', 'controlled_edit']).optional(),
       allowControlledEdit: z.boolean().optional(),
       maxConcurrency: z.number().int().min(1).max(8).optional(),
@@ -263,6 +361,15 @@ server.registerTool(
       maxTurns: z.number().int().min(1).max(20).optional(),
       deepseekEngine: z.enum(['deepseek-api', 'claude-cli', 'dsh']).optional(),
       deepseekModelOverride: z.string().optional(),
+      astraModelOverride: z.string().optional(),
+      astraReasoningEffort: z.enum(['low', 'medium', 'high', 'xhigh']).optional(),
+      astraTimeoutMs: z.number().int().min(30000).max(600000).optional(),
+      claudeModel: z.enum(ALLOWED_AGY_CLAUDE_MODELS).optional(),
+      claudeTimeoutMs: z.number().int().min(30000).max(600000).optional(),
+      claudeAutoCleanSession: z.boolean().optional(),
+      defaultStreamScope: z.enum(['workspace', 'session', 'all']).optional(),
+      ledgerRetentionDays: z.number().int().min(1).max(90).optional(),
+      maxLedgerEntries: z.number().int().min(20).max(500).optional(),
       quotaPolicy: z
         .object({
           enabled: z.boolean().optional(),
@@ -278,7 +385,7 @@ server.registerTool(
       content: [
         {
           type: 'text',
-          text: `✅ 猫猫帝国路由策略已更新：模式=${updated.routingMode}，大肥鱼引擎=${updated.deepseekEngine}，受控编辑锁=${updated.allowControlledEdit ? '已放行' : '已锁定(仅只读)'}，并发上限=${updated.maxConcurrency}。`,
+          text: `✅ 猫猫帝国律法已更新：模式=${updated.routingMode}，本家档位=${updated.geminiSubagentTier}，Claude模型=${updated.claudeModel}，受控编辑锁=${updated.allowControlledEdit ? '已放行' : '已锁定(仅只读)'}，奏折默认视图=${updated.defaultStreamScope}（保留 ${updated.ledgerRetentionDays} 天 / ${updated.maxLedgerEntries} 条）。`,
         },
       ],
       structuredContent: { config: updated },
@@ -297,6 +404,7 @@ server.registerTool(
       title: z.string().min(1).max(120).describe('简短任务标题'),
       prompt: z.string().min(1).describe('明确的任务描述、需要阅读的文件/目录与期望输出格式'),
       cwd: z.string().optional().describe('工作区目录绝对路径'),
+      sessionId: z.string().optional().describe('可选：当前对话/会话标识'),
       files: z
         .array(z.string())
         .max(10)
@@ -314,12 +422,15 @@ server.registerTool(
       timeoutMs: z.number().int().min(15000).max(600000).optional().describe('超时时间（毫秒）'),
     },
   },
-  async ({ title, prompt, cwd, files, engine, permissionMode, maxTurns, timeoutMs }) => {
+  async ({ title, prompt, cwd, sessionId, files, engine, permissionMode, maxTurns, timeoutMs }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
     try {
       const res = await runner.runDeepSeekTask({
         title,
         prompt,
-        cwd,
+        cwd: cwd || scopeCtx.workspacePath,
+        workspacePath: scopeCtx.workspacePath,
+        sessionId: scopeCtx.sessionId,
         files,
         engine,
         permissionMode,
@@ -327,7 +438,16 @@ server.registerTool(
         timeoutMs,
       });
       return {
-        content: [{ type: 'text', text: formatTaskResultText(res, title) }],
+        content: [
+          {
+            type: 'text',
+            text: formatWorkerTaskResultText(res, title, {
+              icon: '🐋',
+              label: '大肥鱼',
+              heading: '大肥鱼回报（分析与修改建议）',
+            }),
+          },
+        ],
         structuredContent: res,
         isError: !res.ok,
       };
@@ -361,16 +481,20 @@ server.registerTool(
         .max(12)
         .describe('要并行执行的子任务列表（1~12 项）'),
       cwd: z.string().optional().describe('默认工作区绝对路径'),
+      sessionId: z.string().optional().describe('可选：当前对话/会话标识'),
       engine: z.enum(['deepseek-api', 'claude-cli', 'dsh']).optional().describe('可选，覆盖批次引擎'),
       concurrency: z.number().int().min(1).max(6).optional().describe('并发数上限'),
       timeoutMs: z.number().int().min(15000).max(600000).optional().describe('单个子任务超时（毫秒）'),
       maxTurns: z.number().int().min(1).max(15).optional().describe('单个子任务最大轮次'),
     },
   },
-  async ({ tasks, cwd, engine, concurrency, timeoutMs, maxTurns }) => {
+  async ({ tasks, cwd, sessionId, engine, concurrency, timeoutMs, maxTurns }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
     const batch = await runner.runDeepSeekBatch({
       tasks,
-      cwd,
+      cwd: cwd || scopeCtx.workspacePath,
+      workspacePath: scopeCtx.workspacePath,
+      sessionId: scopeCtx.sessionId,
       engine,
       permissionMode: 'read_only',
       concurrency,
@@ -407,32 +531,181 @@ server.registerTool(
   }
 );
 
-// 7. 记录本家原生子智能体分发
+// 7. 🐉 秘密武器：召唤龙娘 Astra (Codex CLI)
+server.registerTool(
+  'delegate_astra',
+  {
+    title: '召唤龙娘 Astra (Codex · 秘密武器)',
+    description:
+      '【极其高门槛 · 秘密武器】仅在极其复杂的重度开发、物理/数学建模、核心算法攻关或跨子系统硬核排错时调用本地 Codex CLI（默认沿用 ~/.codex/config.toml 所配模型，跳过冗余桌面 MCP 并启用 --ephemeral 零落盘）。常规开发、普通调研与小修小补严禁调用此工具！',
+    inputSchema: {
+      title: z.string().min(1).max(120).describe('高难度攻坚任务标题'),
+      prompt: z.string().min(1).describe('清晰完整的工程/建模背景、目标边界、输入文件与期望交付物'),
+      cwd: z.string().optional().describe('工作区目录绝对路径'),
+      sessionId: z.string().optional().describe('可选：当前对话/会话标识'),
+      permissionMode: z
+        .enum(['read_only', 'controlled_edit'])
+        .optional()
+        .describe('默认 read_only（只读沙箱）；controlled_edit 需先解锁 allowControlledEdit'),
+      model: z.string().optional().describe('可选：单次覆盖 Codex 模型名，留空沿用本机 Codex 配置'),
+      reasoningEffort: z
+        .enum(['low', 'medium', 'high', 'xhigh'])
+        .optional()
+        .describe('可选：推理强度（默认沿用配置或 high）'),
+      timeoutMs: z
+        .number()
+        .int()
+        .min(30000)
+        .max(600000)
+        .optional()
+        .describe('超时时间（毫秒，默认 300000）'),
+    },
+  },
+  async ({ title, prompt, cwd, sessionId, permissionMode, model, reasoningEffort, timeoutMs }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
+    try {
+      const res = await runner.runAstraTask({
+        title,
+        prompt,
+        cwd: cwd || scopeCtx.workspacePath,
+        workspacePath: scopeCtx.workspacePath,
+        sessionId: scopeCtx.sessionId,
+        permissionMode: permissionMode || 'read_only',
+        modelOverride: model || '',
+        reasoningEffort: reasoningEffort || '',
+        timeoutMs,
+      });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: formatWorkerTaskResultText(res, title, {
+              icon: '🐉',
+              label: '龙娘 Astra (Codex)',
+              heading: '龙娘 Astra 攻坚回报（请君主终审）',
+            }),
+          },
+        ],
+        structuredContent: res,
+        isError: !res.ok,
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `⚠️ 龙娘召唤被策略拦截：${err.message}` }],
+        isError: true,
+      };
+    }
+  }
+);
+
+// 8. 📖 二次审核与细化备选：派发任务给 Claude 娘 (AGY CLI 原生额度)
+server.registerTool(
+  'delegate_claude',
+  {
+    title: '派发任务给 Claude 娘 (AGY 原生 · 二次审核/细化)',
+    description:
+      '调用 Antigravity CLI (agy) 内置的 Claude 5.5 独立额度，面向架构/代码二次审核、方案细化、边界挑刺与严谨设计复盘。默认使用 plan 只读模式并在完成后自动清理临时 CLI 对话（零历史污染）；因单次调用带完整全局上下文基线，不建议用于高频琐碎查文件。',
+    inputSchema: {
+      title: z.string().min(1).max(120).describe('审核/细化任务标题'),
+      prompt: z.string().min(1).describe('待审核方案/代码变更上下文、检查重点与期望细化输出'),
+      cwd: z.string().optional().describe('工作区目录绝对路径'),
+      sessionId: z.string().optional().describe('可选：当前对话/会话标识'),
+      model: z
+        .enum(ALLOWED_AGY_CLAUDE_MODELS)
+        .optional()
+        .describe('可选：指定 Claude 模型（默认 claude-sonnet-5-5-medium；深度架构审核可选 claude-opus-5-5-medium）'),
+      permissionMode: z
+        .enum(['read_only', 'controlled_edit'])
+        .optional()
+        .describe('默认 read_only（plan 只读审核）；controlled_edit 需解锁安全锁'),
+      timeoutMs: z
+        .number()
+        .int()
+        .min(30000)
+        .max(600000)
+        .optional()
+        .describe('超时时间（毫秒，默认 180000）'),
+    },
+  },
+  async ({ title, prompt, cwd, sessionId, model, permissionMode, timeoutMs }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
+    try {
+      const res = await runner.runClaudeTask({
+        title,
+        prompt,
+        cwd: cwd || scopeCtx.workspacePath,
+        workspacePath: scopeCtx.workspacePath,
+        sessionId: scopeCtx.sessionId,
+        permissionMode: permissionMode || 'read_only',
+        modelOverride: model || '',
+        timeoutMs,
+      });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: formatWorkerTaskResultText(res, title, {
+              icon: '📖',
+              label: 'Claude 娘 (AGY)',
+              heading: 'Claude 娘二次审核与细化意见',
+            }),
+          },
+        ],
+        structuredContent: res,
+        isError: !res.ok,
+      };
+    } catch (err) {
+      return {
+        content: [{ type: 'text', text: `⚠️ Claude 娘派发被策略拦截：${err.message}` }],
+        isError: true,
+      };
+    }
+  }
+);
+
+// 9. 记录本家原生子智能体分发
 server.registerTool(
   'record_gemini_subagent',
   {
     title: '登记本家 Gemini 子智能体战绩',
     description:
-      '当主智能体通过 Antigravity 原生 invoke_subagent 派发任务给本家小基米奶（flash / flash_lite）或同级高配复核智能体（inherit / pro）时，调用此工具同步记入猫猫帝国账本。更新为 completed/failed 时务必在 summary 中填写简明核心结论或改测结果，便于在控制面板查看。',
+      '当主智能体通过 Antigravity 原生 invoke_subagent 派发任务给本家小基米奶或同级高配复核智能体时，调用此工具同步记入猫猫帝国账本。建议传入 cwd 以便自动归入当前项目奏折流；更新为 completed/failed 时务必在 summary 中填写简明核心结论。',
     inputSchema: {
       title: z.string().min(1).max(120).describe('子任务简短标题'),
       model: z
-        .enum(['flash_lite', 'flash', 'inherit', 'pro'])
+        .enum(['flash_lite', 'flash', 'inherit', 'pro', 'helium', 'hydrogen', 'carbon', 'neon'])
         .describe('本家原生子智能体所用模型档位'),
       status: z.enum(['running', 'completed', 'failed']).optional().describe('任务状态，默认 completed'),
+      cwd: z.string().optional().describe('可选：当前工作区绝对路径（便于按项目隔离奏折流）'),
+      sessionId: z.string().optional().describe('可选：当前对话标识'),
       prompt: z.string().max(1000).optional().describe('可选：下达给子智能体的简明任务指令要点'),
       summary: z
         .string()
         .max(1600)
         .optional()
-        .describe('完成/失败时请填写 2~5 句简明清晰的核心结论、关键数据或改动/测试结果（切勿只写“已回复给主模型”或“已完成”）'),
+        .describe('完成/失败时请填写 2~5 句简明清晰的核心结论、关键数据或改动/测试结果（切勿只写“已完成”）'),
       durationMs: z.number().int().min(0).optional().describe('大致耗时（毫秒），可选'),
       permissionMode: z.enum(['read_only', 'controlled_edit', 'full']).optional(),
       taskId: z.string().optional().describe('若需更新此前登记为 running 的任务，传入其 taskId'),
     },
   },
-  async ({ title, model, status = 'completed', prompt = '', summary = '', durationMs, permissionMode = 'read_only', taskId }) => {
-    const workerType = model === 'inherit' || model === 'pro' ? 'monarch_peer' : 'little_gemini';
+  async ({
+    title,
+    model,
+    status = 'completed',
+    cwd,
+    sessionId,
+    prompt = '',
+    summary = '',
+    durationMs,
+    permissionMode = 'read_only',
+    taskId,
+  }) => {
+    const scopeCtx = touchScopeContext({ cwd, sessionId });
+    const workerType =
+      model === 'inherit' || model === 'pro' || model === 'neon' || model === 'carbon'
+        ? 'monarch_peer'
+        : 'little_gemini';
     const cleanPrompt = String(prompt || '').trim();
     const cleanSummary = String(summary || '').trim();
 
@@ -442,6 +715,7 @@ server.registerTool(
         completedAt: status !== 'running' ? new Date().toISOString() : null,
         durationMs: durationMs ?? undefined,
       };
+      if (cwd) patch.workspacePath = scopeCtx.workspacePath;
       if (cleanPrompt) patch.prompt = cleanPrompt;
       if (cleanSummary) {
         patch.summary = cleanSummary;
@@ -457,10 +731,14 @@ server.registerTool(
     }
 
     const modelDisplayMap = {
-      flash: 'Gemini 4 Hydrogen (High)',
-      flash_lite: 'Gemini 3.5 Flash-Lite',
+      helium: 'Gemini Helium (High)',
+      hydrogen: 'Gemini Hydrogen (High)',
+      flash: 'Gemini Helium / Flash',
+      flash_lite: 'Flash-Lite (极速轻量)',
+      carbon: 'Gemini Carbon (High)',
+      pro: 'Pro (平台高配)',
+      neon: 'Gemini Neon (High)',
       inherit: '同主模型等阶 (Neon)',
-      pro: 'Gemini 4 Hydrogen (XHigh)',
     };
     const record = store.createTaskRecord({
       engine: 'gemini_native',
@@ -468,6 +746,9 @@ server.registerTool(
       model: modelDisplayMap[model] || `gemini-${model}`,
       title,
       prompt: cleanPrompt,
+      cwd: scopeCtx.workspacePath,
+      workspacePath: scopeCtx.workspacePath,
+      sessionId: scopeCtx.sessionId,
       permissionMode,
       status,
       durationMs: durationMs ?? null,
@@ -491,21 +772,23 @@ server.registerTool(
   }
 );
 
-// 8. App 专用工具（仅可视化面板可见，不向大模型暴露敏感凭证接口）
+// 10. App 专用工具（仅可视化面板可见，不向大模型暴露敏感凭证接口）
 const APP_ONLY_META = { ui: { visibility: ['app'] } };
 
 server.registerTool(
   'app_get_dashboard_state',
   {
     title: '拉取面板实时状态',
-    description: '供控制面板刷新实时配置、脱敏凭证状态、统计数据与任务流。',
+    description: '供控制面板按作用域刷新实时配置、脱敏凭证状态、统计数据与任务流。',
     inputSchema: {
       limit: z.number().int().min(10).max(200).optional(),
+      scope: z.enum(['workspace', 'session', 'all']).optional(),
+      workspaceKey: z.string().optional(),
     },
     _meta: APP_ONLY_META,
   },
-  async ({ limit } = {}) => {
-    const state = buildDashboardState(limit || 60);
+  async ({ limit, scope, workspaceKey } = {}) => {
+    const state = buildDashboardState({ limit: limit || 60, scope, workspaceKey });
     return {
       content: [{ type: 'text', text: 'ok' }],
       structuredContent: state,
@@ -516,16 +799,25 @@ server.registerTool(
 server.registerTool(
   'app_check_health',
   {
-    title: '检测外部通道健康度',
-    description: '在控制面板中一键检测当前所选大肥鱼引擎是否在线。',
-    inputSchema: {},
+    title: '检测全部外部通道健康度',
+    description: '在控制面板中一键并行检测大肥鱼、龙娘 Astra (Codex) 与 Claude 娘 (AGY) 通道状态及配额。',
+    inputSchema: {
+      scope: z.enum(['workspace', 'session', 'all']).optional(),
+      workspaceKey: z.string().optional(),
+    },
     _meta: APP_ONLY_META,
   },
-  async () => {
-    cachedHealth = await runner.checkHealth();
+  async ({ scope, workspaceKey } = {}) => {
+    cachedChannelsHealth = await runner.checkAllHealth();
+    cachedHealth = cachedChannelsHealth.deepseek;
+    const state = buildDashboardState({ limit: 60, scope, workspaceKey });
     return {
       content: [{ type: 'text', text: cachedHealth.ok ? 'online' : 'offline' }],
-      structuredContent: { health: cachedHealth, state: buildDashboardState(60) },
+      structuredContent: {
+        health: cachedHealth,
+        channelsHealth: cachedChannelsHealth,
+        state,
+      },
     };
   }
 );
@@ -545,9 +837,10 @@ server.registerTool(
   async ({ apiKey, baseUrl, model } = {}) => {
     store.saveSecrets({ apiKey, baseUrl, model });
     cachedHealth = await runner.checkHealth();
+    cachedChannelsHealth.deepseek = cachedHealth;
     return {
       content: [{ type: 'text', text: 'saved' }],
-      structuredContent: { state: buildDashboardState(60) },
+      structuredContent: { state: buildDashboardState({ limit: 60 }) },
     };
   }
 );
@@ -563,9 +856,10 @@ server.registerTool(
   async () => {
     store.clearSecrets();
     cachedHealth = await runner.checkHealth();
+    cachedChannelsHealth.deepseek = cachedHealth;
     return {
       content: [{ type: 'text', text: 'cleared' }],
-      structuredContent: { state: buildDashboardState(60) },
+      structuredContent: { state: buildDashboardState({ limit: 60 }) },
     };
   }
 );
@@ -574,7 +868,7 @@ server.registerTool(
   'app_cancel_task',
   {
     title: '取消运行中的子任务',
-    description: '终止正在运行的 DeepSeek 子进程。',
+    description: '终止正在运行的外部子进程（大肥鱼 / 龙娘 / Claude 娘）。',
     inputSchema: {
       taskId: z.string().min(1),
     },
@@ -584,7 +878,7 @@ server.registerTool(
     const res = runner.cancelTask(taskId);
     return {
       content: [{ type: 'text', text: res.message }],
-      structuredContent: { ...res, state: buildDashboardState(60) },
+      structuredContent: { ...res, state: buildDashboardState({ limit: 60 }) },
     };
   }
 );
@@ -592,16 +886,57 @@ server.registerTool(
 server.registerTool(
   'app_clear_history',
   {
-    title: '清空历史战绩记录',
-    description: '清空已结束的任务账本（保留当前运行中的任务）。',
-    inputSchema: {},
+    title: '清空当前作用域或全部历史战绩记录',
+    description: '清空已结束的任务账本（保留当前运行中的任务），支持仅清理当前项目/对话或全量清理。',
+    inputSchema: {
+      scope: z.enum(['workspace', 'session', 'all']).optional(),
+      workspaceKey: z.string().optional(),
+    },
     _meta: APP_ONLY_META,
   },
-  async () => {
-    const remaining = store.clearHistory({ keepRunning: true });
+  async ({ scope = 'workspace', workspaceKey } = {}) => {
+    const res = store.clearHistory({
+      keepRunning: true,
+      scope,
+      workspaceKey: workspaceKey || activeWorkspace.workspaceKey,
+      sessionId: activeSessionId,
+    });
     return {
-      content: [{ type: 'text', text: `已清理历史记录，保留 ${remaining} 条运行中任务。` }],
-      structuredContent: { remaining, state: buildDashboardState(60) },
+      content: [
+        {
+          type: 'text',
+          text: `已清理 ${res.removed} 条历史记录，保留 ${res.remaining} 条记录。`,
+        },
+      ],
+      structuredContent: { ...res, state: buildDashboardState({ limit: 60, scope, workspaceKey }) },
+    };
+  }
+);
+
+server.registerTool(
+  'app_prune_cache',
+  {
+    title: '立即执行定期缓存与僵尸任务清理',
+    description: '立即回收超时未回写的僵尸 running 记录、清理超过保留期的旧奏折及孤儿临时/损坏文件。',
+    inputSchema: {
+      scope: z.enum(['workspace', 'session', 'all']).optional(),
+      workspaceKey: z.string().optional(),
+    },
+    _meta: APP_ONLY_META,
+  },
+  async ({ scope, workspaceKey } = {}) => {
+    const summary = store.pruneCache({ activeTaskIds: runner.getActiveTaskIds(), force: true });
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `缓存清理完成：清除过期 ${summary.prunedExpired} 条、归档僵尸任务 ${summary.archivedStaleRunning} 条、清理残留文件 ${summary.removedFiles} 个。`,
+        },
+      ],
+      structuredContent: {
+        cacheSummary: summary,
+        state: buildDashboardState({ limit: 60, scope, workspaceKey }),
+      },
     };
   }
 );

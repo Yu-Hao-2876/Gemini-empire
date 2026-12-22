@@ -1,34 +1,81 @@
 import { GEMINI_SUBAGENT_TIERS } from './store.mjs';
 
 /**
- * 猫猫帝国 · Gemini 多智能体路由决策器 (v1.1.0)
+ * 猫猫帝国 · Gemini 多智能体路由决策器 (v1.2.0)
  *
  * 权责与高效分流原则：
  * 1. 高耦合核心架构/最终安全审阅 (code_review_or_edit) -> 始终锁归基米奶君主或其同级高配模型 (inherit)
- * 2. 独立局部改测 (local_edit_and_test) / 独立模块开发 (modular_dev) -> 积极分流给本家小基米奶 (self + flash 档) 闭环开发自测，君主终审；额度吃紧时导流至跨号工单 (agy-handoff)
- * 3. 只读调研与批量分析 (read_analyze / batch_research) -> 降低并行门槛 (batchSize >= 2)，已配 BYOK 时积极动用大肥鱼并发分流，未配 Key 时平滑回退小基米奶
+ * 2. 极其复杂的重度开发/建模/核心算法攻关 (extreme_dev_or_modeling) -> 仅在极高难度下才解锁秘密武器龙娘 Astra (delegate_astra)
+ * 3. 二次交叉审核/方案细化 (secondary_review_or_refine) -> 推荐 Claude 娘 (delegate_claude，默认 plan 只读) 或回退同级君主复核
+ * 4. 独立局部改测 (local_edit_and_test) / 独立模块开发 (modular_dev) -> 积极分流给本家小基米奶 (self + Helium/Hydrogen) 闭环开发自测，君主终审；额度吃紧时导流至跨号工单 (agy-handoff)
+ * 5. 只读调研与批量分析 (read_analyze / batch_research) -> 已配 BYOK 且 batchSize >= 2 积极动用大肥鱼并发分流，未配 Key 时平滑回退小基米奶
  */
 
 function resolveGeminiTier(config) {
-  const tierId = config?.geminiSubagentTier || 'hydrogen';
-  return GEMINI_SUBAGENT_TIERS[tierId] || GEMINI_SUBAGENT_TIERS.hydrogen;
+  const tierId = config?.geminiSubagentTier || 'helium';
+  return GEMINI_SUBAGENT_TIERS[tierId] || GEMINI_SUBAGENT_TIERS.helium;
 }
 
 export function recommendRoute({
   config,
-  taskKind = 'read_analyze', // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit'
+  taskKind = 'read_analyze', // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit' | 'extreme_dev_or_modeling' | 'secondary_review_or_refine'
   batchSize = 1,
   quotaPressure = 'normal', // 'normal' | 'high' | 'exhausted'
   hasByokConfigured = true,
+  hasCodexAvailable = true,
+  hasClaudeAvailable = true,
 }) {
   // 1. 高风险核心修改与终审铁律：任何模式与压力下都归君主同级
   if (taskKind === 'code_review_or_edit') {
     return {
       target: 'monarch_or_peer',
-      workerLabel: '基米奶君主 / 同级高配模型 (如 Gemini 4 Neon)',
+      workerLabel: '基米奶君主 / 同级高配模型 (如 Gemini Neon High)',
       recommendedTool: 'main_agent_or_invoke_subagent(Model="inherit")',
       permissionMode: 'full',
       reason: '最终核心代码修改与高风险审阅由君主本人或同等级模型把关，确保架构与上下文一致性。',
+    };
+  }
+
+  // 2. 极其复杂的重度开发/科学建模/核心算法攻关：秘密武器龙娘 Astra（严禁常规任务误触）
+  if (taskKind === 'extreme_dev_or_modeling') {
+    if (hasCodexAvailable) {
+      return {
+        target: 'astra_dragon',
+        workerLabel: '🐉 龙娘 Astra (Codex · 秘密武器)',
+        recommendedTool: 'delegate_astra(permissionMode="read_only")',
+        permissionMode: 'read_only',
+        reason:
+          '该任务已显式定级为极其复杂的重度开发/建模攻关，批准动用秘密武器龙娘 Astra（Codex CLI）协助攻坚；日常开发严禁滥用，最终结果仍由君主终审。',
+      };
+    }
+    return {
+      target: 'monarch_or_peer',
+      workerLabel: '基米奶君主 / 同级高配模型（Codex 不可用自动回退）',
+      recommendedTool: 'main_agent_or_invoke_subagent(Model="inherit")',
+      permissionMode: 'full',
+      reason: '未检测到本地 Codex CLI，已自动回退由基米奶君主或同级高配模型亲自攻坚。',
+    };
+  }
+
+  // 3. 二次审核与方案细化备选：Claude 娘（AGY 原生独立额度）
+  if (taskKind === 'secondary_review_or_refine') {
+    if (hasClaudeAvailable) {
+      const claudeModel = config?.claudeModel || 'claude-sonnet-5-5-medium';
+      return {
+        target: 'claude_reviewer',
+        workerLabel: `📖 Claude 娘 (${claudeModel} · 二次审核与细化)`,
+        recommendedTool: `delegate_claude(model="${claudeModel}", permissionMode="read_only")`,
+        permissionMode: 'read_only',
+        reason:
+          '二次交叉审核与方案细化可优先调用 Antigravity 内置 Claude 独立额度（默认 plan 只读并自动清理临时会话），获取异构视角挑刺。',
+      };
+    }
+    return {
+      target: 'monarch_or_peer',
+      workerLabel: '基米奶君主 / 同级高配模型（Claude 通道未就绪回退）',
+      recommendedTool: 'invoke_subagent(TypeName="research", Model="inherit")',
+      permissionMode: 'read_only',
+      reason: '本地 AGY CLI (Claude 通道) 未就绪，已回退至本家同级高配模型进行二次复核。',
     };
   }
 
@@ -36,7 +83,7 @@ export function recommendRoute({
   const geminiTier = resolveGeminiTier(config);
   const canUseFatFish = hasByokConfigured || config.deepseekEngine !== 'deepseek-api';
 
-  // 2. 独立模块开发 (modular_dev)：额度吃紧优先拆跨号工单，常规下派发小基米奶闭环开发
+  // 4. 独立模块开发 (modular_dev)：额度吃紧优先拆跨号工单，常规下派发小基米奶闭环开发
   if (taskKind === 'modular_dev') {
     if (quotaPressure === 'high' || quotaPressure === 'exhausted') {
       return {
@@ -69,7 +116,7 @@ export function recommendRoute({
     };
   }
 
-  // 3. 局部代码修改与测试闭环 (local_edit_and_test)
+  // 5. 局部代码修改与测试闭环 (local_edit_and_test)
   if (taskKind === 'local_edit_and_test') {
     if (mode === 'eco_deepseek' && config.allowControlledEdit && canUseFatFish) {
       return {
@@ -99,7 +146,7 @@ export function recommendRoute({
     };
   }
 
-  // 4. 省额模式 (eco_deepseek)：所有只读调研与批量分析优先大肥鱼（未配 Key 时回退小基米奶）
+  // 6. 省额模式 (eco_deepseek)：所有只读调研与批量分析优先大肥鱼（未配 Key 时回退小基米奶）
   if (mode === 'eco_deepseek') {
     if (canUseFatFish) {
       return {
@@ -120,7 +167,7 @@ export function recommendRoute({
     };
   }
 
-  // 5. 本家优先模式 (gemini_first)
+  // 7. 本家优先模式 (gemini_first)
   if (mode === 'gemini_first') {
     if (quotaPressure === 'exhausted' && canUseFatFish) {
       return {
@@ -141,7 +188,7 @@ export function recommendRoute({
     };
   }
 
-  // 6. 默认自动均衡模式 (auto)：积极并发分流，避免大肥鱼闲置
+  // 8. 默认自动均衡模式 (auto)：积极并发分流，避免大肥鱼闲置
   if ((quotaPressure === 'high' || quotaPressure === 'exhausted') && canUseFatFish) {
     return {
       target: 'fat_fish',
