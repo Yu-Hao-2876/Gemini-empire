@@ -23465,6 +23465,48 @@ function readCodexPublicMeta() {
     return { configured: false, model: "", reasoningEffort: "" };
   }
 }
+var SAFE_MODEL_ID_RE = /^[a-zA-Z0-9._:/-]+$/;
+function parseCodexCatalogModels(catalogObj, fallbackModel = "") {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (val) => {
+    const s = String(val || "").trim();
+    if (!s || !SAFE_MODEL_ID_RE.test(s) || seen.has(s)) return;
+    seen.add(s);
+    out.push(s);
+  };
+  if (fallbackModel) add(fallbackModel);
+  const list = Array.isArray(catalogObj) ? catalogObj : catalogObj && Array.isArray(catalogObj.models) ? catalogObj.models : [];
+  for (const item of list) {
+    if (typeof item === "string") {
+      add(item);
+    } else if (item && typeof item === "object") {
+      add(item.slug || item.id || item.model || "");
+    }
+  }
+  return out;
+}
+function listCodexAvailableModels() {
+  const meta = readCodexPublicMeta();
+  let catalogObj = null;
+  try {
+    const cfgPath = path6.join(getCodexHomeDir(), "config.toml");
+    if (fs6.existsSync(cfgPath)) {
+      const raw = fs6.readFileSync(cfgPath, "utf8");
+      const topSection = raw.split(/\r?\n\s*\[/)[0] || "";
+      const catMatch = topSection.match(/^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m);
+      if (catMatch) {
+        const catPath = catMatch[1].trim();
+        if (catPath && fs6.existsSync(catPath)) {
+          catalogObj = JSON.parse(fs6.readFileSync(catPath, "utf8"));
+        }
+      }
+    }
+  } catch {
+    catalogObj = null;
+  }
+  return parseCodexCatalogModels(catalogObj, meta.model);
+}
 function resolveCodexBinary() {
   if (process.env.GEMINI_EMPIRE_CODEX_BIN && fs6.existsSync(process.env.GEMINI_EMPIRE_CODEX_BIN)) {
     return { command: process.env.GEMINI_EMPIRE_CODEX_BIN, prefixArgs: [], ok: true };
@@ -24312,8 +24354,10 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
   });
   const apiResolved = resolveDeepSeekApiConfig(store);
   const secretsSummary = store.getSafeSecretsSummary();
+  const astraMeta = readCodexPublicMeta();
+  const astraModels = listCodexAvailableModels();
   const latestTaskSig = tasks[0] ? `${tasks[0].id}:${tasks[0].status}:${tasks[0].updatedAt}` : "empty";
-  const astraSig = cachedChannelsHealth.astra ? `${cachedChannelsHealth.astra.ok ? 1 : 0}:${cachedChannelsHealth.astra.model || ""}` : "none";
+  const astraSig = cachedChannelsHealth.astra ? `${cachedChannelsHealth.astra.ok ? 1 : 0}:${cachedChannelsHealth.astra.model || ""}:${cachedChannelsHealth.astra.reasoningEffort || ""}` : "none";
   const claudeSig = cachedChannelsHealth.claude ? `${cachedChannelsHealth.claude.ok ? 1 : 0}:${cachedChannelsHealth.claude.quota?.claudeWeeklyPct ?? ""}` : "none";
   const revision = [
     config2.routingMode,
@@ -24346,6 +24390,8 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     apiResolved.source,
     apiResolved.maskedKey,
     cachedHealth ? `${cachedHealth.ok ? 1 : 0}:${cachedHealth.version || ""}` : "none",
+    astraMeta.model || "",
+    astraModels.join(","),
     astraSig,
     claudeSig
   ].join("|");
@@ -24355,6 +24401,8 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     config: config2,
     geminiTiers: Object.values(GEMINI_SUBAGENT_TIERS),
     claudeModels: ALLOWED_AGY_CLAUDE_MODELS,
+    astraMeta,
+    astraModels,
     scopeInfo: {
       scope: requestedScope,
       queryScope,
@@ -24578,11 +24626,20 @@ server.registerTool(
   },
   async (args = {}) => {
     const updated = store.updateConfig(args);
+    if (cachedChannelsHealth.astra && (Object.prototype.hasOwnProperty.call(args, "astraModelOverride") || Object.prototype.hasOwnProperty.call(args, "astraReasoningEffort"))) {
+      const meta = readCodexPublicMeta();
+      cachedChannelsHealth.astra = {
+        ...cachedChannelsHealth.astra,
+        model: updated.astraModelOverride || meta.model || "codex-default",
+        reasoningEffort: updated.astraReasoningEffort || meta.reasoningEffort || "high"
+      };
+    }
+    const effectiveAstraLabel = updated.astraModelOverride || `\u8DDF\u968FCodex(${readCodexPublicMeta().model || "\u9ED8\u8BA4"})`;
     return {
       content: [
         {
           type: "text",
-          text: `\u2705 \u732B\u732B\u5E1D\u56FD\u5F8B\u6CD5\u5DF2\u66F4\u65B0\uFF1A\u6A21\u5F0F=${updated.routingMode}\uFF0C\u672C\u5BB6\u6863\u4F4D=${updated.geminiSubagentTier}\uFF0CClaude\u6A21\u578B=${updated.claudeModel}\uFF0C\u53D7\u63A7\u7F16\u8F91\u9501=${updated.allowControlledEdit ? "\u5DF2\u653E\u884C" : "\u5DF2\u9501\u5B9A(\u4EC5\u53EA\u8BFB)"}\uFF0C\u594F\u6298\u9ED8\u8BA4\u89C6\u56FE=${updated.defaultStreamScope}\uFF08\u4FDD\u7559 ${updated.ledgerRetentionDays} \u5929 / ${updated.maxLedgerEntries} \u6761\uFF09\u3002`
+          text: `\u2705 \u732B\u732B\u5E1D\u56FD\u5F8B\u6CD5\u5DF2\u66F4\u65B0\uFF1A\u6A21\u5F0F=${updated.routingMode}\uFF0C\u672C\u5BB6\u6863\u4F4D=${updated.geminiSubagentTier}\uFF0C\u9F99\u5A18\u6A21\u578B=${effectiveAstraLabel}\uFF0CClaude\u6A21\u578B=${updated.claudeModel}\uFF0C\u53D7\u63A7\u7F16\u8F91\u9501=${updated.allowControlledEdit ? "\u5DF2\u653E\u884C" : "\u5DF2\u9501\u5B9A(\u4EC5\u53EA\u8BFB)"}\uFF0C\u594F\u6298\u9ED8\u8BA4\u89C6\u56FE=${updated.defaultStreamScope}\uFF08\u4FDD\u7559 ${updated.ledgerRetentionDays} \u5929 / ${updated.maxLedgerEntries} \u6761\uFF09\u3002`
         }
       ],
       structuredContent: { config: updated }

@@ -25,7 +25,7 @@ const { TaskRunner } = await import(
 const { buildContextWithFiles, validateApiBaseUrl } = await import(
   `file:///${path.join(REPO_ROOT, 'src', 'server', 'adapters', 'deepseek-api.mjs').replace(/\\/g, '/')}`
 );
-const { buildCodexExecArgs, parseCodexJsonlOutput } = await import(
+const { buildCodexExecArgs, parseCodexJsonlOutput, parseCodexCatalogModels } = await import(
   `file:///${path.join(REPO_ROOT, 'src', 'server', 'adapters', 'codex-cli.mjs').replace(/\\/g, '/')}`
 );
 const { buildAgyClaudeArgs, parseAgyUsageQuota, parseAgyJsonOutput } = await import(
@@ -238,7 +238,21 @@ await runCase('SEC-09', '龙娘 Codex 适配器安全参数组装与 JSONL 统�
   assert.equal(parsed.text, 'ASTRA_OK');
   assert.equal(parsed.usage.inputTokens, 1200);
   assert.equal(parsed.usage.thinkingTokens, 10);
-  return 'Codex 只读沙箱参数、零落盘与 JSONL 解析通过';
+
+  const catalogModels = parseCodexCatalogModels(
+    {
+      models: [
+        { slug: 'model-a' },
+        { id: 'model-b' },
+        { slug: 'model-a' },
+        { slug: 'bad;rm -rf /' },
+        'model-c',
+      ],
+    },
+    'fallback-model'
+  );
+  assert.deepEqual(catalogModels, ['fallback-model', 'model-a', 'model-b', 'model-c']);
+  return 'Codex 只读沙箱参数、零落盘、模型目录解析与 JSONL 解析通过';
 });
 
 await runCase('SEC-10', 'Claude 娘 AGY 适配器白名单、plan 只读模式与额度解析', async () => {

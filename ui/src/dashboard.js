@@ -331,11 +331,20 @@ function render() {
           ? '未检测到 AGY CLI'
           : '点击“测活”检测';
 
+  const astraMeta = state.astraMeta || { configured: false, model: '', reasoningEffort: '' };
+  const rawAstraModels = Array.isArray(state.astraModels) ? state.astraModels : [];
+  const astraModels =
+    cfg.astraModelOverride && !rawAstraModels.includes(cfg.astraModelOverride)
+      ? [cfg.astraModelOverride, ...rawAstraModels]
+      : rawAstraModels;
+  const effectiveAstraModel = cfg.astraModelOverride || astraMeta.model || astraHealth?.model || 'Codex 默认';
+  const astraSourceTag = cfg.astraModelOverride ? '已锁定' : '跟随';
+
   const astraStatusText = astraHealth
     ? astraHealth.ok
-      ? `就绪 · ${astraHealth.model || 'Codex'} (${astraHealth.reasoningEffort || 'high'})`
+      ? `${astraSourceTag} · ${effectiveAstraModel} (${cfg.astraReasoningEffort || astraHealth.reasoningEffort || 'high'})`
       : '未检测到 Codex CLI'
-    : '点击“测活”检测';
+    : `${astraSourceTag} · ${effectiveAstraModel}`;
 
   root.innerHTML = `
   <div class="app-shell">
@@ -440,6 +449,17 @@ function render() {
             <div class="minion-stat">
               <span class="status-dot ${astraHealth ? (astraHealth.ok ? 'online' : 'offline') : ''}"></span>
               <span>${escapeHtml(astraStatusText)}</span>
+            </div>
+            <div class="minion-model-row">
+              <select class="mini-model-select" id="quick-astra-model" data-no-dirty="true" title="快捷切换龙娘 Astra 调用的模型（留空则跟随 ~/.codex/config.toml）">
+                <option value="" ${!cfg.astraModelOverride ? 'selected' : ''}>跟随 Codex${astraMeta.model ? ` (${escapeHtml(astraMeta.model)})` : ''}</option>
+                ${astraModels
+                  .map(
+                    (m) =>
+                      `<option value="${escapeHtml(m)}" ${cfg.astraModelOverride === m ? 'selected' : ''}>锁定 · ${escapeHtml(m)}</option>`
+                  )
+                  .join('')}
+              </select>
             </div>
             ${pokeQuotes.astra ? `<div class="minion-bubble astra">${escapeHtml(pokeQuotes.astra)}</div>` : ''}
           </div>
@@ -714,7 +734,10 @@ function render() {
           <div class="settings-divider">🐉 龙娘 Astra（Codex 秘密武器）与 📖 Claude 娘设置</div>
           <div class="field">
             <label>龙娘模型覆盖（留空沿用本机 ~/.codex/config.toml）</label>
-            <input type="text" id="cfg-astra-model" placeholder="留空自动沿用本地 Codex 默认模型" value="${escapeHtml(cfg.astraModelOverride || '')}" />
+            <input type="text" id="cfg-astra-model" list="astra-models-list" placeholder="留空自动沿用本地 Codex 默认模型" value="${escapeHtml(cfg.astraModelOverride || '')}" />
+            <datalist id="astra-models-list">
+              ${astraModels.map((m) => `<option value="${escapeHtml(m)}"></option>`).join('')}
+            </datalist>
           </div>
           <div class="field">
             <label>龙娘推理强度 (reasoning_effort)</label>
@@ -892,6 +915,25 @@ function bindEvents() {
     selectedScope = 'workspace';
     expandedTaskIds.clear();
     await refreshState(false);
+  });
+
+  document.getElementById('quick-astra-model')?.addEventListener('change', async (e) => {
+    const nextModel = e.target.value || '';
+    try {
+      setBusy(true);
+      await app.callServerTool({
+        name: 'router_set_policy',
+        arguments: { astraModelOverride: nextModel },
+      });
+      await refreshState(false);
+      const label = nextModel ? `已锁定为 ${nextModel}` : '已切换回跟随 Codex 默认';
+      triggerBoost('astra', `……契约已重铸，${label}。`, 2400);
+      showToast(`龙娘模型${label}`);
+    } catch (err) {
+      showToast(`切换龙娘模型失败: ${err?.message || err}`);
+    } finally {
+      setBusy(false);
+    }
   });
 
   document.querySelectorAll('[data-filter]').forEach((btn) => {

@@ -51,6 +51,64 @@ export function readCodexPublicMeta() {
   }
 }
 
+const SAFE_MODEL_ID_RE = /^[a-zA-Z0-9._:/-]+$/;
+
+/**
+ * 从 Codex 模型目录 JSON 提取合法模型 ID（纯函数，过滤非法字符并去重）
+ */
+export function parseCodexCatalogModels(catalogObj, fallbackModel = '') {
+  const out = [];
+  const seen = new Set();
+  const add = (val) => {
+    const s = String(val || '').trim();
+    if (!s || !SAFE_MODEL_ID_RE.test(s) || seen.has(s)) return;
+    seen.add(s);
+    out.push(s);
+  };
+
+  if (fallbackModel) add(fallbackModel);
+
+  const list = Array.isArray(catalogObj)
+    ? catalogObj
+    : catalogObj && Array.isArray(catalogObj.models)
+      ? catalogObj.models
+      : [];
+
+  for (const item of list) {
+    if (typeof item === 'string') {
+      add(item);
+    } else if (item && typeof item === 'object') {
+      add(item.slug || item.id || item.model || '');
+    }
+  }
+  return out;
+}
+
+/**
+ * 安全读取用户本机 Codex 可用模型列表（仅提取公开模型 ID，不暴露路径或任何凭证）
+ */
+export function listCodexAvailableModels() {
+  const meta = readCodexPublicMeta();
+  let catalogObj = null;
+  try {
+    const cfgPath = path.join(getCodexHomeDir(), 'config.toml');
+    if (fs.existsSync(cfgPath)) {
+      const raw = fs.readFileSync(cfgPath, 'utf8');
+      const topSection = raw.split(/\r?\n\s*\[/)[0] || '';
+      const catMatch = topSection.match(/^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m);
+      if (catMatch) {
+        const catPath = catMatch[1].trim();
+        if (catPath && fs.existsSync(catPath)) {
+          catalogObj = JSON.parse(fs.readFileSync(catPath, 'utf8'));
+        }
+      }
+    }
+  } catch {
+    catalogObj = null;
+  }
+  return parseCodexCatalogModels(catalogObj, meta.model);
+}
+
 export function resolveCodexBinary() {
   if (process.env.GEMINI_EMPIRE_CODEX_BIN && fs.existsSync(process.env.GEMINI_EMPIRE_CODEX_BIN)) {
     return { command: process.env.GEMINI_EMPIRE_CODEX_BIN, prefixArgs: [], ok: true };

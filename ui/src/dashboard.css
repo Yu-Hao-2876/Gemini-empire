@@ -423,6 +423,31 @@ html, body {
   color: var(--text-secondary);
 }
 
+.minion-model-row {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mini-model-select {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mini-model-select:focus {
+  outline: none;
+  border-color: var(--accent-astra);
+}
+
 .minion-bubble {
   margin-top: 6px;
   padding: 5px 8px;

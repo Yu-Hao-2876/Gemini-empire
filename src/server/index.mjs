@@ -10,6 +10,7 @@ import { recommendRoute } from './router.mjs';
 import { TaskRunner } from './runner.mjs';
 import { resolveDeepSeekApiConfig } from './adapters/deepseek-api.mjs';
 import { ALLOWED_AGY_CLAUDE_MODELS } from './adapters/agy-claude.mjs';
+import { readCodexPublicMeta, listCodexAvailableModels } from './adapters/codex-cli.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -122,10 +123,12 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
   });
   const apiResolved = resolveDeepSeekApiConfig(store);
   const secretsSummary = store.getSafeSecretsSummary();
+  const astraMeta = readCodexPublicMeta();
+  const astraModels = listCodexAvailableModels();
 
   const latestTaskSig = tasks[0] ? `${tasks[0].id}:${tasks[0].status}:${tasks[0].updatedAt}` : 'empty';
   const astraSig = cachedChannelsHealth.astra
-    ? `${cachedChannelsHealth.astra.ok ? 1 : 0}:${cachedChannelsHealth.astra.model || ''}`
+    ? `${cachedChannelsHealth.astra.ok ? 1 : 0}:${cachedChannelsHealth.astra.model || ''}:${cachedChannelsHealth.astra.reasoningEffort || ''}`
     : 'none';
   const claudeSig = cachedChannelsHealth.claude
     ? `${cachedChannelsHealth.claude.ok ? 1 : 0}:${cachedChannelsHealth.claude.quota?.claudeWeeklyPct ?? ''}`
@@ -162,6 +165,8 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     apiResolved.source,
     apiResolved.maskedKey,
     cachedHealth ? `${cachedHealth.ok ? 1 : 0}:${cachedHealth.version || ''}` : 'none',
+    astraMeta.model || '',
+    astraModels.join(','),
     astraSig,
     claudeSig,
   ].join('|');
@@ -172,6 +177,8 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     config,
     geminiTiers: Object.values(GEMINI_SUBAGENT_TIERS),
     claudeModels: ALLOWED_AGY_CLAUDE_MODELS,
+    astraMeta,
+    astraModels,
     scopeInfo: {
       scope: requestedScope,
       queryScope,
@@ -435,11 +442,24 @@ server.registerTool(
   },
   async (args = {}) => {
     const updated = store.updateConfig(args);
+    if (
+      cachedChannelsHealth.astra &&
+      (Object.prototype.hasOwnProperty.call(args, 'astraModelOverride') ||
+        Object.prototype.hasOwnProperty.call(args, 'astraReasoningEffort'))
+    ) {
+      const meta = readCodexPublicMeta();
+      cachedChannelsHealth.astra = {
+        ...cachedChannelsHealth.astra,
+        model: updated.astraModelOverride || meta.model || 'codex-default',
+        reasoningEffort: updated.astraReasoningEffort || meta.reasoningEffort || 'high',
+      };
+    }
+    const effectiveAstraLabel = updated.astraModelOverride || `跟随Codex(${readCodexPublicMeta().model || '默认'})`;
     return {
       content: [
         {
           type: 'text',
-          text: `✅ 猫猫帝国律法已更新：模式=${updated.routingMode}，本家档位=${updated.geminiSubagentTier}，Claude模型=${updated.claudeModel}，受控编辑锁=${updated.allowControlledEdit ? '已放行' : '已锁定(仅只读)'}，奏折默认视图=${updated.defaultStreamScope}（保留 ${updated.ledgerRetentionDays} 天 / ${updated.maxLedgerEntries} 条）。`,
+          text: `✅ 猫猫帝国律法已更新：模式=${updated.routingMode}，本家档位=${updated.geminiSubagentTier}，龙娘模型=${effectiveAstraLabel}，Claude模型=${updated.claudeModel}，受控编辑锁=${updated.allowControlledEdit ? '已放行' : '已锁定(仅只读)'}，奏折默认视图=${updated.defaultStreamScope}（保留 ${updated.ledgerRetentionDays} 天 / ${updated.maxLedgerEntries} 条）。`,
         },
       ],
       structuredContent: { config: updated },
