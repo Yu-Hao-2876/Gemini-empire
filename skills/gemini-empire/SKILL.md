@@ -1,11 +1,11 @@
 ---
 name: gemini-empire
-description: 猫猫帝国（Gemini Empire）积极分级调度与任务分发技能：默认将调研、独立模块开发与局部改测分流给本家小基米奶（Gemini Helium/Hydrogen）与大肥鱼（DeepSeek BYOK 并发扇出），支持 Claude 娘（AGY 原生额度）二次审核/细化，并在极其复杂的开发与建模任务中按需调用秘密武器龙娘 Astra（Codex CLI），内置按项目/对话隔离与定期缓存清理的可视化控制台。
+description: 猫猫帝国（Gemini Empire）积极分级调度与任务分发技能：默认将调研、独立模块开发与局部改测分流给本家小基米奶（Gemini Helium/Hydrogen）与大肥鱼（DeepSeek BYOK 并发扇出），由 Claude 娘（AGY 原生 Opus 5.5 额度）主攻高颜值前端设计与受控编辑并保留二审备选，在极其复杂的开发与建模任务中按需调用秘密武器龙娘 Astra（Codex CLI），内置按项目/对话隔离与定期缓存清理的可视化控制台。
 ---
 
-# 猫猫帝国 · 积极分级调度与任务分发指南 (`gemini-empire` v1.2.0)
+# 猫猫帝国 · 积极分级调度与任务分发指南 (`gemini-empire` v1.3.0)
 
-本插件以 **「2 秒前置拆判 → 极简小活主模型直出，常规调研/改测派小基米奶与大肥鱼 → 二次审核细化选 Claude 娘 → 极其复杂的硬核开发与建模才请秘密武器龙娘 → 基米奶君主终审把关」** 为核心工作流。
+本插件以 **「2 秒前置拆判 → 极简小活主模型直出，常规调研/改测派小基米奶与大肥鱼 → 高颜值前端设计与精修派 Claude 娘（兼二审备选） → 极其复杂的硬核开发与建模才请秘密武器龙娘 → 基米奶君主终审把关」** 为核心工作流。
 
 ## 一、成员与权责分工
 
@@ -14,7 +14,7 @@ description: 猫猫帝国（Gemini Empire）积极分级调度与任务分发技
 | **👑 基米奶君主** | 主智能体 / `invoke_subagent(Model="inherit")` | 架构拆解、高耦合核心改动、单文件极简小活直出与最终验收 | 完整读写权限 |
 | **🐾 小基米奶** | 本家多档可切（默认 `Gemini Helium High`，兼容 `Hydrogen / Carbon / Flash-Lite`） | 跨 ≥2 文件调研 / 长文档提取（`research`）+ 独立模块开发、局部 Bug 修复与单测闭环（`self`） | 只读 / 受控改测闭环 |
 | **🐋 DS 娘大肥鱼** | `delegate_deepseek` / `delegate_deepseek_batch`（纯 BYOK） | `auto` 下 ≥2 路并行只读审计、`eco_deepseek` 省额模式与额度减压分流 | **默认严格只读**（可解锁受控编辑） |
-| **📖 Claude 娘** | `delegate_claude`（AGY CLI 原生独立额度 `Claude Sonnet/Opus 5.5`） | 架构/代码**二次交叉审核、边界挑刺与方案细化**（自动清理临时 CLI 对话） | **默认 `plan` 只读审阅** |
+| **📖 Claude 娘** | `delegate_claude`（AGY CLI 原生独立额度，默认 **`Claude Opus 5.5`**） | **前端主攻**：高颜值 UI 设计、视觉精修与复杂交互动效；兼保留**二审挑刺备选**（自动清理临时对话） | **默认 `accept-edits` 前端受控编辑**（独立开关）；二审显式传 `read_only` |
 | **🐉 龙娘 Astra** | `delegate_astra`（本机 Codex CLI，`--ephemeral` 零落盘） | **压箱底秘密武器**：**仅限极其复杂的重度开发、物理/数学建模与核心算法攻关** | **默认 `read-only` 沙箱**（常规任务严禁调用） |
 | **📦 跨号工单队列** | `agy-handoff`（可选联动插件） | 主号额度吃紧或重度独立模块开发时，落盘为跨账号工单交给副账号领单完成 | 文件驱动异步协作 |
 
@@ -34,6 +34,6 @@ description: 猫猫帝国（Gemini Empire）积极分级调度与任务分发技
 1. **前置体量判断**：仅纯问答或单文件 `< 30` 行极简改动由主模型直出；其余任务按矩阵分流。
 2. **本家小基米奶**：调用 `invoke_subagent` 的同轮并行调用 `record_gemini_subagent({ title, model, cwd, status: "running", prompt })`，返回后更新为 `completed` 并填写 2~5 句核心结论。
 3. **大肥鱼并发分流**：≥ 2 路只读分析或省额模式下，调用 `delegate_deepseek` / `delegate_deepseek_batch`。
-4. **Claude 娘二次审核（备选）**：方案定稿或关键重构完成后，需要异构视角挑刺或细化时调用 `delegate_claude({ title, prompt, cwd, model })`。
+4. **Claude 娘前端主攻（兼二审备选）**：高颜值页面设计、复杂 UI 重构或动效精修时调用 `delegate_claude({ title, prompt, cwd })`（默认 `claude-opus-5-5-medium` + 前端受控编辑）；纯架构/代码二审显式传 `permissionMode: "read_only"`。完成后由君主复核 diff 并目视验收渲染效果。
 5. **龙娘 Astra 秘密武器（极高门槛）**：仅在极其复杂的建模、核心算法或超大型硬核开发瓶颈时，才调用 `delegate_astra({ title, prompt, cwd })`。
 6. **君主终审**：所有外部或子智能体产出均由主智能体复核后最终落盘交付。

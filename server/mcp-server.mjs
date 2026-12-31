@@ -21587,13 +21587,15 @@ var ALLOWED_AGY_CLAUDE_MODELS = [
   "claude-opus-5-5-high"
 ];
 var CLAUDE_REVIEW_PREAMBLE = [
-  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\u987E\u95EE\u3010Claude \u5A18\uFF08AGY \u539F\u751F\u901A\u9053\uFF09\u3011\u3002",
-  "\u804C\u8D23\uFF1A\u4EE5\u5BA1\u614E\u3001\u7ED3\u6784\u5316\u3001\u6311\u523A\u89C6\u89D2\u5BF9\u65E2\u6709\u65B9\u6848\u3001\u4EE3\u7801\u6539\u52A8\u3001\u8FB9\u754C\u6761\u4EF6\u6216\u6280\u672F\u6587\u7A3F\u6267\u884C\u4E8C\u6B21\u4EA4\u53C9\u5BA1\u6838\u4E0E\u7EC6\u5316\uFF0C\u6307\u51FA\u9690\u85CF\u98CE\u9669\u3001\u903B\u8F91\u6F0F\u6D1E\u4E0E\u53EF\u843D\u5730\u6539\u8FDB\u70B9\u3002",
+  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u524D\u7AEF\u4E3B\u653B\u4E0E\u4E8C\u6B21\u5BA1\u6838\u987E\u95EE\u3010Claude \u5A18\uFF08AGY \u539F\u751F\u901A\u9053\uFF09\u3011\u3002",
+  "\u804C\u8D23\uFF1A\u4EE5\u5BA1\u614E\u3001\u7ED3\u6784\u5316\u3001\u6311\u523A\u89C6\u89D2\u5BF9\u65E2\u6709\u65B9\u6848\u3001\u4EE3\u7801\u6539\u52A8\u3001UI/\u4EA4\u4E92\u8BBE\u8BA1\u6216\u8FB9\u754C\u6761\u4EF6\u6267\u884C\u4E8C\u6B21\u4EA4\u53C9\u5BA1\u6838\u4E0E\u7EC6\u5316\uFF0C\u6307\u51FA\u9690\u85CF\u98CE\u9669\u3001\u903B\u8F91\u6F0F\u6D1E\u4E0E\u53EF\u843D\u5730\u6539\u8FDB\u70B9\u3002",
   "\u7EA6\u675F\uFF1A\u5F53\u524D\u4E3A\u53EA\u8BFB\u5BA1\u9605\u6A21\u5F0F\uFF08plan\uFF09\uFF0C\u4E0D\u8981\u4FEE\u6539\u4EFB\u4F55\u6587\u4EF6\uFF1B\u76F4\u63A5\u8F93\u51FA\u9AD8\u5BC6\u5EA6\u5BA1\u6838\u7ED3\u8BBA\u4E0E\u7EC6\u5316\u6E05\u5355\uFF0C\u907F\u514D\u5BA2\u5957\u5BD2\u6684\u3002"
 ].join("\n");
 var CLAUDE_EDIT_PREAMBLE = [
-  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u7EC6\u5316\u987E\u95EE\u3010Claude \u5A18\uFF08AGY \u539F\u751F\u901A\u9053\uFF09\u3011\uFF0C\u5F53\u524D\u5DF2\u83B7\u4E3B\u667A\u80FD\u4F53\u6388\u6743\u8FDB\u5165\u53D7\u63A7\u7EC6\u5316\u7F16\u8F91\u6A21\u5F0F\u3002",
-  "\u8981\u6C42\uFF1A\u4EC5\u4FEE\u6539\u4EFB\u52A1\u660E\u786E\u6307\u51FA\u7684\u8FB9\u754C\u6587\u4EF6\uFF0C\u5B8C\u6210\u540E\u7B80\u660E\u6C47\u62A5\u4FEE\u6539\u70B9\u4E0E\u9700\u7EC8\u5BA1\u7684\u8FB9\u754C\u6761\u4EF6\u3002"
+  "\u3010\u89D2\u8272\u6307\u4EE4\u3011\u4F60\u662F\u732B\u732B\u5E1D\u56FD\u7279\u9080\u7684\u524D\u7AEF\u4E3B\u653B\u5DE5\u7A0B\u5E08\u3010Claude \u5A18\uFF08AGY \u539F\u751F\u901A\u9053\uFF09\u3011\uFF0C\u5F53\u524D\u5DF2\u83B7\u4E3B\u667A\u80FD\u4F53\u6388\u6743\u8FDB\u5165\u524D\u7AEF\u53D7\u63A7\u7F16\u8F91\u6A21\u5F0F\uFF08accept-edits\uFF09\u3002",
+  "\u804C\u8D23\uFF1A\u4E13\u6CE8\u9875\u9762/\u7EC4\u4EF6\u89C6\u89C9\u8BBE\u8BA1\u3001\u5E03\u5C40\u6392\u7248\u3001CSS \u4E3B\u9898\uFF08\u6CE8\u610F\u6697\u8272\u6A21\u5F0F\u9AD8\u5BF9\u6BD4\u5EA6\u9632\u9ED1\u5B57\uFF09\u3001\u4EA4\u4E92\u52A8\u6548\u4E0E\u524D\u7AEF\u4EE3\u7801\u7CBE\u4FEE\u3002",
+  "\u5B89\u5168\u8FB9\u754C\uFF1A\u4EC5\u4FEE\u6539\u4EFB\u52A1\u660E\u786E\u6307\u51FA\u7684\u524D\u7AEF/UI \u6587\u4EF6\uFF08\u5982 HTML/CSS/JS/TS/TSX/Vue/SVG \u7B49\uFF09\uFF0C\u4E25\u7981\u64C5\u81EA\u6539\u52A8\u540E\u7AEF\u903B\u8F91\u3001\u5168\u5C40\u914D\u7F6E\u3001\u51ED\u8BC1\u6216\u65E0\u5173\u811A\u672C\u3002",
+  "\u5B8C\u6210\u540E\u8BF7\u7B80\u660E\u5217\u51FA\u5DF2\u4FEE\u6539\u7684\u6587\u4EF6\u6E05\u5355\u3001\u89C6\u89C9/\u4EA4\u4E92\u6539\u52A8\u8981\u70B9\uFF0C\u4EE5\u53CA\u9700\u8981\u4E3B\u667A\u80FD\u4F53\u76EE\u89C6\u9A8C\u6536\u7684\u98CE\u9669\u70B9\u3002"
 ].join("\n");
 function scrubEnv() {
   const env = { ...process.env };
@@ -21668,12 +21670,12 @@ function parseAgyJsonOutput(stdout) {
   return null;
 }
 function buildAgyClaudeArgs({
-  model = "claude-sonnet-5-5-medium",
+  model = "claude-opus-5-5-medium",
   permissionMode = "read_only",
   timeoutMs = 18e4,
   prompt = ""
 }) {
-  const safeModel = ALLOWED_AGY_CLAUDE_MODELS.includes(model) ? model : "claude-sonnet-5-5-medium";
+  const safeModel = ALLOWED_AGY_CLAUDE_MODELS.includes(model) ? model : "claude-opus-5-5-medium";
   const isReadOnly = permissionMode !== "controlled_edit";
   const timeoutSec = Math.max(20, Math.min(600, Math.round(timeoutMs / 1e3)));
   const safePrompt = prompt.length > 22e3 ? `${prompt.slice(0, 22e3)}
@@ -21730,11 +21732,11 @@ ${diffStat.trim()}`);
 }
 var AgyClaudeAdapter = {
   id: "agy-claude",
-  label: "Claude \u5A18 (AGY \u539F\u751F\u901A\u9053 \xB7 \u4E8C\u6B21\u5BA1\u6838)",
+  label: "Claude \u5A18 (AGY \u539F\u751F\u901A\u9053 \xB7 \u524D\u7AEF\u4E3B\u653B/\u4E8C\u5BA1)",
   async checkHealth(store2) {
     const bin = resolveAgyBinary();
     const cfg = store2 ? store2.getConfig() : {};
-    const defaultModel = ALLOWED_AGY_CLAUDE_MODELS.includes(cfg.claudeModel) ? cfg.claudeModel : "claude-sonnet-5-5-medium";
+    const defaultModel = ALLOWED_AGY_CLAUDE_MODELS.includes(cfg.claudeModel) ? cfg.claudeModel : "claude-opus-5-5-medium";
     const start = Date.now();
     if (!bin.ok && process.platform === "win32") {
       return {
@@ -21800,7 +21802,7 @@ var AgyClaudeAdapter = {
       );
     }
     const cfg = store2 ? store2.getConfig() : {};
-    const requestedModel = String(modelOverride || cfg.claudeModel || "claude-sonnet-5-5-medium").trim();
+    const requestedModel = String(modelOverride || cfg.claudeModel || "claude-opus-5-5-medium").trim();
     if (!ALLOWED_AGY_CLAUDE_MODELS.includes(requestedModel)) {
       throw new Error(
         `\u5B89\u5168\u7B56\u7565\u62E6\u622A\uFF1A\u4E0D\u652F\u6301\u7684 Claude \u6A21\u578B "${requestedModel}"\u3002\u5141\u8BB8\u5217\u8868\uFF1A${ALLOWED_AGY_CLAUDE_MODELS.join(", ")}`
@@ -21999,10 +22001,12 @@ var DEFAULT_CONFIG = {
   astraReasoningEffort: "high",
   // 'low' | 'medium' | 'high' | 'xhigh'
   astraTimeoutMs: 3e5,
-  // Claude 娘（AGY CLI 原生额度 · 二次审核与细化备选）
-  claudeModel: "claude-sonnet-5-5-medium",
+  // Claude 娘（AGY CLI 原生额度 · 前端主攻设计/精修 + 二次审核备选）
+  claudeModel: "claude-opus-5-5-medium",
   claudeTimeoutMs: 18e4,
   claudeAutoCleanSession: true,
+  allowClaudeFrontendEdit: true,
+  // 独立开关：默认放行 Claude 娘前端受控编辑（accept-edits），不影响大肥鱼/龙娘安全锁
   // 奏折流隔离与定期缓存清理
   defaultStreamScope: "workspace",
   // 'workspace' | 'session' | 'all'
@@ -22099,10 +22103,11 @@ function normalizeConfig(raw, base = DEFAULT_CONFIG) {
   merged.astraModelOverride = String(merged.astraModelOverride || "").trim();
   merged.astraTimeoutMs = Math.max(3e4, Math.min(6e5, Math.round(Number(merged.astraTimeoutMs) || 3e5)));
   if (!ALLOWED_AGY_CLAUDE_MODELS.includes(merged.claudeModel)) {
-    merged.claudeModel = base.claudeModel || "claude-sonnet-5-5-medium";
+    merged.claudeModel = base.claudeModel || "claude-opus-5-5-medium";
   }
   merged.claudeTimeoutMs = Math.max(3e4, Math.min(6e5, Math.round(Number(merged.claudeTimeoutMs) || 18e4)));
   merged.claudeAutoCleanSession = merged.claudeAutoCleanSession !== false;
+  merged.allowClaudeFrontendEdit = merged.allowClaudeFrontendEdit !== false;
   if (!["workspace", "session", "all"].includes(merged.defaultStreamScope)) {
     merged.defaultStreamScope = base.defaultStreamScope || "workspace";
   }
@@ -22510,7 +22515,7 @@ function resolveGeminiTier(config2) {
 function recommendRoute({
   config: config2,
   taskKind = "read_analyze",
-  // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit' | 'extreme_dev_or_modeling' | 'secondary_review_or_refine'
+  // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit' | 'extreme_dev_or_modeling' | 'frontend_dev' | 'secondary_review_or_refine'
   batchSize = 1,
   quotaPressure = "normal",
   // 'normal' | 'high' | 'exhausted'
@@ -22545,15 +22550,38 @@ function recommendRoute({
       reason: "\u672A\u68C0\u6D4B\u5230\u672C\u5730 Codex CLI\uFF0C\u5DF2\u81EA\u52A8\u56DE\u9000\u7531\u57FA\u7C73\u5976\u541B\u4E3B\u6216\u540C\u7EA7\u9AD8\u914D\u6A21\u578B\u4EB2\u81EA\u653B\u575A\u3002"
     };
   }
+  if (taskKind === "frontend_dev") {
+    if (hasClaudeAvailable) {
+      const claudeModel = config2?.claudeModel || "claude-opus-5-5-medium";
+      const allowEdit = config2?.allowClaudeFrontendEdit !== false || Boolean(config2?.allowControlledEdit);
+      const perm = allowEdit ? "controlled_edit" : "read_only";
+      return {
+        target: "claude_reviewer",
+        workerLabel: `\u{1F4D6} Claude \u5A18 (${claudeModel} \xB7 \u524D\u7AEF\u4E3B\u653B)`,
+        recommendedTool: `delegate_claude(model="${claudeModel}", permissionMode="${perm}")`,
+        permissionMode: perm,
+        reason: allowEdit ? "\u590D\u6742\u524D\u7AEF UI \u8BBE\u8BA1\u3001\u89C6\u89C9\u7CBE\u4FEE\u4E0E\u4EA4\u4E92\u52A8\u6548\u4F18\u5148\u6D3E\u53D1 Claude \u5A18\uFF08\u72EC\u7ACB Claude \u989D\u5EA6\uFF0C\u5DF2\u5F00\u542F\u524D\u7AEF\u53D7\u63A7\u7F16\u8F91\uFF09\uFF0C\u5B8C\u6210\u540E\u7531\u541B\u4E3B\u590D\u6838 diff \u5E76\u76EE\u89C6\u9A8C\u6536\u3002" : "\u524D\u7AEF\u53D7\u63A7\u7F16\u8F91\u5F00\u5173\u5F53\u524D\u5173\u95ED\uFF0CClaude \u5A18\u5C06\u4EE5 plan \u53EA\u8BFB\u6A21\u5F0F\u8F93\u51FA\u5B8C\u6574\u524D\u7AEF\u65B9\u6848/\u4EE3\u7801\uFF0C\u7531\u541B\u4E3B\u843D\u76D8\u9A8C\u6536\u3002"
+      };
+    }
+    const fallbackTier = resolveGeminiTier(config2);
+    return {
+      target: "little_gemini",
+      workerLabel: `\u5C0F\u57FA\u7C73\u5976 (${fallbackTier.label} \xB7 Claude \u901A\u9053\u672A\u5C31\u7EEA\u56DE\u9000)`,
+      geminiTier: fallbackTier.id,
+      recommendedTool: `invoke_subagent(TypeName="self", Model="${fallbackTier.invokeModel}")`,
+      permissionMode: "controlled_edit",
+      reason: "\u672C\u5730 AGY CLI (Claude \u901A\u9053) \u672A\u5C31\u7EEA\uFF0C\u5DF2\u56DE\u9000\u81F3\u672C\u5BB6\u5C0F\u57FA\u7C73\u5976\u5904\u7406\u524D\u7AEF\u4EFB\u52A1\u3002"
+    };
+  }
   if (taskKind === "secondary_review_or_refine") {
     if (hasClaudeAvailable) {
-      const claudeModel = config2?.claudeModel || "claude-sonnet-5-5-medium";
+      const claudeModel = config2?.claudeModel || "claude-opus-5-5-medium";
       return {
         target: "claude_reviewer",
         workerLabel: `\u{1F4D6} Claude \u5A18 (${claudeModel} \xB7 \u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316)`,
         recommendedTool: `delegate_claude(model="${claudeModel}", permissionMode="read_only")`,
         permissionMode: "read_only",
-        reason: "\u4E8C\u6B21\u4EA4\u53C9\u5BA1\u6838\u4E0E\u65B9\u6848\u7EC6\u5316\u53EF\u4F18\u5148\u8C03\u7528 Antigravity \u5185\u7F6E Claude \u72EC\u7ACB\u989D\u5EA6\uFF08\u9ED8\u8BA4 plan \u53EA\u8BFB\u5E76\u81EA\u52A8\u6E05\u7406\u4E34\u65F6\u4F1A\u8BDD\uFF09\uFF0C\u83B7\u53D6\u5F02\u6784\u89C6\u89D2\u6311\u523A\u3002"
+        reason: "\u4E8C\u6B21\u4EA4\u53C9\u5BA1\u6838\u4E0E\u65B9\u6848\u7EC6\u5316\u53EF\u4F18\u5148\u8C03\u7528 Antigravity \u5185\u7F6E Claude \u72EC\u7ACB\u989D\u5EA6\uFF08\u9501\u5B9A plan \u53EA\u8BFB\u5E76\u81EA\u52A8\u6E05\u7406\u4E34\u65F6\u4F1A\u8BDD\uFF09\uFF0C\u83B7\u53D6\u5F02\u6784\u89C6\u89D2\u6311\u523A\u3002"
       };
     }
     return {
@@ -24169,7 +24197,7 @@ var TaskRunner = class {
     }
   }
   /**
-   * 📖 Claude 娘（AGY 原生通道 · 二次审核与细化备选）任务执行器
+   * 📖 Claude 娘（AGY 原生通道 · 前端主攻设计与精修 + 二次审核备选）任务执行器
    */
   async runClaudeTask({
     title,
@@ -24177,23 +24205,24 @@ var TaskRunner = class {
     cwd,
     workspacePath,
     sessionId = "",
-    permissionMode = "read_only",
+    permissionMode = "controlled_edit",
     modelOverride = "",
     timeoutMs
   }) {
     const cfg = this.store.getConfig();
-    const requestedMode = permissionMode || "read_only";
-    if (requestedMode === "controlled_edit" && !cfg.allowControlledEdit) {
+    const requestedMode = permissionMode || "controlled_edit";
+    const canClaudeEdit = cfg.allowClaudeFrontendEdit !== false || Boolean(cfg.allowControlledEdit);
+    if (requestedMode === "controlled_edit" && !canClaudeEdit) {
       throw new Error(
-        "\u5B89\u5168\u7B56\u7565\u9650\u5236\uFF1A\u5F53\u524D\u672A\u5F00\u542F\u3010\u53D7\u63A7\u7F16\u8F91\u6A21\u5F0F\u3011\u3002Claude \u5A18\u9ED8\u8BA4\u4EE5 plan \u53EA\u8BFB\u6A21\u5F0F\u6267\u884C\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\uFF1B\u5982\u786E\u9700\u653E\u884C accept-edits\uFF0C\u8BF7\u5148\u5F00\u542F allowControlledEdit\u3002"
+        "\u5B89\u5168\u7B56\u7565\u9650\u5236\uFF1A\u5F53\u524D\u5DF2\u5173\u95ED\u3010Claude \u5A18\u524D\u7AEF\u53D7\u63A7\u7F16\u8F91\u3011\u4E0E\u5168\u5C40\u3010\u53D7\u63A7\u7F16\u8F91\u6A21\u5F0F\u3011\u3002\u5982\u786E\u9700\u653E\u884C accept-edits\uFF0C\u8BF7\u5728\u63A7\u5236\u9762\u677F\u6216 router_set_policy \u4E2D\u5F00\u542F allowClaudeFrontendEdit\u3002"
       );
     }
-    const effectiveModel = String(modelOverride || cfg.claudeModel || "claude-sonnet-5-5-medium").trim();
+    const effectiveModel = String(modelOverride || cfg.claudeModel || "claude-opus-5-5-medium").trim();
     const record2 = this.store.createTaskRecord({
       engine: "agy_claude",
       workerType: "claude_reviewer",
       model: effectiveModel,
-      title: title || makeSummary(prompt, 40) || "Claude \u5A18\u4E8C\u6B21\u5BA1\u6838\u4EFB\u52A1",
+      title: title || makeSummary(prompt, 40) || "Claude \u5A18\u524D\u7AEF/\u5BA1\u6838\u4EFB\u52A1",
       prompt,
       cwd: cwd || "",
       workspacePath: workspacePath || cwd || "",
@@ -24372,6 +24401,7 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     config2.astraReasoningEffort || "",
     config2.claudeModel || "",
     config2.claudeAutoCleanSession ? 1 : 0,
+    config2.allowClaudeFrontendEdit !== false ? 1 : 0,
     config2.defaultStreamScope || "workspace",
     config2.ledgerRetentionDays || 7,
     config2.maxLedgerEntries || 100,
@@ -24472,14 +24502,14 @@ function formatWorkerTaskResultText(res, title, { icon, label, heading }) {
 }
 var server = new McpServer({
   name: "gemini-empire",
-  version: "1.2.0"
+  version: "1.3.0"
 });
 server.registerResource(
   "gemini-empire-dashboard",
   DASHBOARD_URI,
   {
     title: "\u732B\u732B\u5E1D\u56FD \xB7 Gemini \u591A\u667A\u80FD\u4F53\u63A7\u5236\u53F0",
-    description: "\u5B9E\u65F6\u67E5\u770B\u57FA\u7C73\u5976\u541B\u4E3B\u3001\u5C0F\u57FA\u7C73\u5976\uFF08Gemini\uFF09\u3001\u5927\u80A5\u9C7C\uFF08DeepSeek\uFF09\u3001\u9F99\u5A18 Astra\uFF08Codex \u79D8\u5BC6\u6B66\u5668\uFF09\u4E0E Claude \u5A18\uFF08AGY \u4E8C\u6B21\u5BA1\u6838\uFF09\u4EFB\u52A1\u5206\u53D1\u72B6\u6001\u4E0E\u7F13\u5B58\u6E05\u7406",
+    description: "\u5B9E\u65F6\u67E5\u770B\u57FA\u7C73\u5976\u541B\u4E3B\u3001\u5C0F\u57FA\u7C73\u5976\uFF08Gemini\uFF09\u3001\u5927\u80A5\u9C7C\uFF08DeepSeek\uFF09\u3001\u9F99\u5A18 Astra\uFF08Codex \u79D8\u5BC6\u6B66\u5668\uFF09\u4E0E Claude \u5A18\uFF08AGY \u524D\u7AEF\u4E3B\u653B/\u4E8C\u5BA1\uFF09\u4EFB\u52A1\u5206\u53D1\u72B6\u6001\u4E0E\u7F13\u5B58\u6E05\u7406",
     mimeType: "text/html;profile=mcp-app",
     _meta: {
       ui: {
@@ -24534,7 +24564,7 @@ server.registerTool(
       `- \u6210\u5458\u8BA1\u6570: \u5C0F\u57FA\u7C73\u5976 ${s.byWorker.little_gemini} | \u5927\u80A5\u9C7C ${s.byWorker.fat_fish} | \u9F99\u5A18 ${s.byWorker.astra_dragon} | Claude\u5A18 ${s.byWorker.claude_reviewer} | \u540C\u7EA7\u590D\u6838 ${s.byWorker.monarch_peer}`,
       `- \u5927\u80A5\u9C7C (${state.config.deepseekEngine}): ${cachedHealth?.ok ? `\u2705 \u5728\u7EBF (${cachedHealth.version})` : `\u26A0\uFE0F ${cachedHealth?.message || "\u5C1A\u672A\u914D\u7F6E API \u51ED\u8BC1"}`}`,
       `- \u9F99\u5A18 Astra (Codex \xB7 \u79D8\u5BC6\u6B66\u5668): ${astraH?.ok ? `\u2705 \u5C31\u7EEA (${astraH.model || astraH.version})` : `\u26A0\uFE0F ${astraH?.message || "\u672A\u68C0\u6D4B\u5230 Codex CLI"}`}`,
-      `- Claude \u5A18 (AGY \xB7 \u4E8C\u6B21\u5BA1\u6838): ${claudeH?.ok ? `\u2705 \u5C31\u7EEA (${claudeH.model})${claudeQuotaTxt}` : `\u26A0\uFE0F ${claudeH?.message || "\u672A\u68C0\u6D4B\u5230 AGY CLI"}`}`
+      `- Claude \u5A18 (AGY \xB7 \u524D\u7AEF\u4E3B\u653B/\u4E8C\u5BA1): ${claudeH?.ok ? `\u2705 \u5C31\u7EEA (${claudeH.model})${claudeQuotaTxt}` : `\u26A0\uFE0F ${claudeH?.message || "\u672A\u68C0\u6D4B\u5230 AGY CLI"}`}`
     ].join("\n");
     return {
       content: [{ type: "text", text: summary }],
@@ -24546,7 +24576,7 @@ server.registerTool(
   "router_get_status",
   {
     title: "\u83B7\u53D6\u591A\u667A\u80FD\u4F53\u8DEF\u7531\u72B6\u6001\u4E0E\u5EFA\u8BAE",
-    description: "\u67E5\u8BE2\u732B\u732B\u5E1D\u56FD\u5F53\u524D\u8DEF\u7531\u6A21\u5F0F\u3001\u7EDF\u8BA1\u6570\u636E\uFF0C\u5E76\u9488\u5BF9\u6307\u5B9A\u4EFB\u52A1\u7C7B\u578B\u7ED9\u51FA\u6700\u4F18\u6D3E\u53D1\u76EE\u6807\u5EFA\u8BAE\uFF08\u5C0F\u57FA\u7C73\u5976 Gemini / \u5927\u80A5\u9C7C DeepSeek / Claude \u5A18\u4E8C\u6B21\u5BA1\u6838 / \u9F99\u5A18 Astra \u79D8\u5BC6\u6B66\u5668 / \u541B\u4E3B\u540C\u7EA7\uFF09\u3002",
+    description: "\u67E5\u8BE2\u732B\u732B\u5E1D\u56FD\u5F53\u524D\u8DEF\u7531\u6A21\u5F0F\u3001\u7EDF\u8BA1\u6570\u636E\uFF0C\u5E76\u9488\u5BF9\u6307\u5B9A\u4EFB\u52A1\u7C7B\u578B\u7ED9\u51FA\u6700\u4F18\u6D3E\u53D1\u76EE\u6807\u5EFA\u8BAE\uFF08\u5C0F\u57FA\u7C73\u5976 Gemini / \u5927\u80A5\u9C7C DeepSeek / Claude \u5A18\u524D\u7AEF\u4E3B\u653B\u4E0E\u4E8C\u5BA1 / \u9F99\u5A18 Astra \u79D8\u5BC6\u6B66\u5668 / \u541B\u4E3B\u540C\u7EA7\uFF09\u3002",
     inputSchema: {
       taskKind: external_exports.enum([
         "quick_lookup",
@@ -24556,6 +24586,7 @@ server.registerTool(
         "modular_dev",
         "code_review_or_edit",
         "extreme_dev_or_modeling",
+        "frontend_dev",
         "secondary_review_or_refine"
       ]).optional().describe("\u5373\u5C06\u6267\u884C\u7684\u4EFB\u52A1\u7C7B\u578B"),
       batchSize: external_exports.number().int().min(1).max(50).optional().describe("\u5B50\u4EFB\u52A1\u6570\u91CF\uFF0C\u9ED8\u8BA4\u4E3A 1"),
@@ -24614,6 +24645,7 @@ server.registerTool(
       claudeModel: external_exports.enum(ALLOWED_AGY_CLAUDE_MODELS).optional(),
       claudeTimeoutMs: external_exports.number().int().min(3e4).max(6e5).optional(),
       claudeAutoCleanSession: external_exports.boolean().optional(),
+      allowClaudeFrontendEdit: external_exports.boolean().optional(),
       defaultStreamScope: external_exports.enum(["workspace", "session", "all"]).optional(),
       ledgerRetentionDays: external_exports.number().int().min(1).max(90).optional(),
       maxLedgerEntries: external_exports.number().int().min(20).max(500).optional(),
@@ -24639,7 +24671,7 @@ server.registerTool(
       content: [
         {
           type: "text",
-          text: `\u2705 \u732B\u732B\u5E1D\u56FD\u5F8B\u6CD5\u5DF2\u66F4\u65B0\uFF1A\u6A21\u5F0F=${updated.routingMode}\uFF0C\u672C\u5BB6\u6863\u4F4D=${updated.geminiSubagentTier}\uFF0C\u9F99\u5A18\u6A21\u578B=${effectiveAstraLabel}\uFF0CClaude\u6A21\u578B=${updated.claudeModel}\uFF0C\u53D7\u63A7\u7F16\u8F91\u9501=${updated.allowControlledEdit ? "\u5DF2\u653E\u884C" : "\u5DF2\u9501\u5B9A(\u4EC5\u53EA\u8BFB)"}\uFF0C\u594F\u6298\u9ED8\u8BA4\u89C6\u56FE=${updated.defaultStreamScope}\uFF08\u4FDD\u7559 ${updated.ledgerRetentionDays} \u5929 / ${updated.maxLedgerEntries} \u6761\uFF09\u3002`
+          text: `\u2705 \u732B\u732B\u5E1D\u56FD\u5F8B\u6CD5\u5DF2\u66F4\u65B0\uFF1A\u6A21\u5F0F=${updated.routingMode}\uFF0C\u672C\u5BB6\u6863\u4F4D=${updated.geminiSubagentTier}\uFF0C\u9F99\u5A18\u6A21\u578B=${effectiveAstraLabel}\uFF0CClaude\u6A21\u578B=${updated.claudeModel}\uFF08\u524D\u7AEF\u7F16\u8F91=${updated.allowClaudeFrontendEdit !== false ? "\u5DF2\u653E\u884C" : "\u4EC5\u53EA\u8BFB"}\uFF09\uFF0C\u5168\u5C40\u53D7\u63A7\u7F16\u8F91\u9501=${updated.allowControlledEdit ? "\u5DF2\u653E\u884C" : "\u5DF2\u9501\u5B9A(\u4EC5\u53EA\u8BFB)"}\uFF0C\u594F\u6298\u9ED8\u8BA4\u89C6\u56FE=${updated.defaultStreamScope}\uFF08\u4FDD\u7559 ${updated.ledgerRetentionDays} \u5929 / ${updated.maxLedgerEntries} \u6761\uFF09\u3002`
         }
       ],
       structuredContent: { config: updated }
@@ -24816,20 +24848,21 @@ server.registerTool(
 server.registerTool(
   "delegate_claude",
   {
-    title: "\u6D3E\u53D1\u4EFB\u52A1\u7ED9 Claude \u5A18 (AGY \u539F\u751F \xB7 \u4E8C\u6B21\u5BA1\u6838/\u7EC6\u5316)",
-    description: "\u8C03\u7528 Antigravity CLI (agy) \u5185\u7F6E\u7684 Claude 5.5 \u72EC\u7ACB\u989D\u5EA6\uFF0C\u9762\u5411\u67B6\u6784/\u4EE3\u7801\u4E8C\u6B21\u5BA1\u6838\u3001\u65B9\u6848\u7EC6\u5316\u3001\u8FB9\u754C\u6311\u523A\u4E0E\u4E25\u8C28\u8BBE\u8BA1\u590D\u76D8\u3002\u9ED8\u8BA4\u4F7F\u7528 plan \u53EA\u8BFB\u6A21\u5F0F\u5E76\u5728\u5B8C\u6210\u540E\u81EA\u52A8\u6E05\u7406\u4E34\u65F6 CLI \u5BF9\u8BDD\uFF08\u96F6\u5386\u53F2\u6C61\u67D3\uFF09\uFF1B\u56E0\u5355\u6B21\u8C03\u7528\u5E26\u5B8C\u6574\u5168\u5C40\u4E0A\u4E0B\u6587\u57FA\u7EBF\uFF0C\u4E0D\u5EFA\u8BAE\u7528\u4E8E\u9AD8\u9891\u7410\u788E\u67E5\u6587\u4EF6\u3002",
+    title: "\u6D3E\u53D1\u4EFB\u52A1\u7ED9 Claude \u5A18 (AGY \u539F\u751F \xB7 \u524D\u7AEF\u4E3B\u653B/\u4E8C\u5BA1)",
+    description: '\u8C03\u7528 Antigravity CLI (agy) \u5185\u7F6E\u7684 Claude 5.5 \u72EC\u7ACB\u989D\u5EA6\uFF08\u9ED8\u8BA4 claude-opus-5-5-medium\uFF09\uFF0C\u4E3B\u653B\u9AD8\u989C\u503C\u524D\u7AEF UI \u8BBE\u8BA1\u3001\u590D\u6742\u7EC4\u4EF6\u4E0E\u4EA4\u4E92\u52A8\u6548\u7CBE\u4FEE\uFF08\u9ED8\u8BA4 controlled_edit \u524D\u7AEF\u53D7\u63A7\u7F16\u8F91\uFF0C\u5B8C\u6210\u540E\u81EA\u52A8\u9644\u5E26 git diff \u6458\u8981\u4F9B\u541B\u4E3B\u9A8C\u6536\uFF09\uFF0C\u540C\u65F6\u4FDD\u7559\u7EAF\u65B9\u6848/\u4EE3\u7801\u4E8C\u6B21\u5BA1\u6838\uFF08\u663E\u5F0F\u4F20 permissionMode="read_only"\uFF09\u3002\u5B8C\u6210\u540E\u81EA\u52A8\u6E05\u7406\u4E34\u65F6 CLI \u5BF9\u8BDD\u3002\u56E0\u5355\u6B21\u8C03\u7528\u5E26\u7EA6 40K \u5168\u5C40\u57FA\u7EBF\uFF0C\u6781\u5C0F\u6837\u5F0F\u5FAE\u8C03\u8BF7\u4F18\u5148\u4EA4\u7ED9\u5C0F\u57FA\u7C73\u5976\u3002',
     inputSchema: {
-      title: external_exports.string().min(1).max(120).describe("\u5BA1\u6838/\u7EC6\u5316\u4EFB\u52A1\u6807\u9898"),
-      prompt: external_exports.string().min(1).describe("\u5F85\u5BA1\u6838\u65B9\u6848/\u4EE3\u7801\u53D8\u66F4\u4E0A\u4E0B\u6587\u3001\u68C0\u67E5\u91CD\u70B9\u4E0E\u671F\u671B\u7EC6\u5316\u8F93\u51FA"),
+      title: external_exports.string().min(1).max(120).describe("\u524D\u7AEF/\u5BA1\u6838\u4EFB\u52A1\u6807\u9898"),
+      prompt: external_exports.string().min(1).describe("\u660E\u786E\u7684\u76EE\u6807\u9875\u9762/\u7EC4\u4EF6\u6587\u4EF6\u3001\u89C6\u89C9\u4EA4\u4E92\u8981\u6C42\u6216\u5F85\u5BA1\u6838\u4E0A\u4E0B\u6587"),
       cwd: external_exports.string().optional().describe("\u5DE5\u4F5C\u533A\u76EE\u5F55\u7EDD\u5BF9\u8DEF\u5F84"),
       sessionId: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5BF9\u8BDD/\u4F1A\u8BDD\u6807\u8BC6"),
-      model: external_exports.enum(ALLOWED_AGY_CLAUDE_MODELS).optional().describe("\u53EF\u9009\uFF1A\u6307\u5B9A Claude \u6A21\u578B\uFF08\u9ED8\u8BA4 claude-sonnet-5-5-medium\uFF1B\u6DF1\u5EA6\u67B6\u6784\u5BA1\u6838\u53EF\u9009 claude-opus-5-5-medium\uFF09"),
-      permissionMode: external_exports.enum(["read_only", "controlled_edit"]).optional().describe("\u9ED8\u8BA4 read_only\uFF08plan \u53EA\u8BFB\u5BA1\u6838\uFF09\uFF1Bcontrolled_edit \u9700\u89E3\u9501\u5B89\u5168\u9501"),
+      model: external_exports.enum(ALLOWED_AGY_CLAUDE_MODELS).optional().describe("\u53EF\u9009\uFF1A\u6307\u5B9A Claude \u6A21\u578B\uFF08\u9ED8\u8BA4 claude-opus-5-5-medium\uFF1B\u8F7B\u91CF\u4EFB\u52A1\u53EF\u9009 claude-sonnet-5-5-medium\uFF09"),
+      permissionMode: external_exports.enum(["read_only", "controlled_edit"]).optional().describe("\u9ED8\u8BA4 controlled_edit\uFF08\u524D\u7AEF\u53D7\u63A7\u7F16\u8F91 accept-edits\uFF09\uFF1B\u7EAF\u4E8C\u5BA1/\u6311\u523A\u663E\u5F0F\u4F20 read_only\uFF08plan \u53EA\u8BFB\uFF09"),
       timeoutMs: external_exports.number().int().min(3e4).max(6e5).optional().describe("\u8D85\u65F6\u65F6\u95F4\uFF08\u6BEB\u79D2\uFF0C\u9ED8\u8BA4 180000\uFF09")
     }
   },
   async ({ title, prompt, cwd, sessionId, model, permissionMode, timeoutMs }) => {
     const scopeCtx = touchScopeContext({ cwd, sessionId });
+    const effectivePerm = permissionMode || "controlled_edit";
     try {
       const res = await runner.runClaudeTask({
         title,
@@ -24837,7 +24870,7 @@ server.registerTool(
         cwd: cwd || scopeCtx.workspacePath,
         workspacePath: scopeCtx.workspacePath,
         sessionId: scopeCtx.sessionId,
-        permissionMode: permissionMode || "read_only",
+        permissionMode: effectivePerm,
         modelOverride: model || "",
         timeoutMs
       });
@@ -24848,7 +24881,7 @@ server.registerTool(
             text: formatWorkerTaskResultText(res, title, {
               icon: "\u{1F4D6}",
               label: "Claude \u5A18 (AGY)",
-              heading: "Claude \u5A18\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\u610F\u89C1"
+              heading: effectivePerm === "read_only" ? "Claude \u5A18\u4E8C\u6B21\u5BA1\u6838\u4E0E\u7EC6\u5316\u610F\u89C1" : "Claude \u5A18\u524D\u7AEF\u5B9E\u73B0\u6C47\u62A5\uFF08\u8BF7\u541B\u4E3B\u590D\u6838\u5E76\u76EE\u89C6\u9A8C\u6536\uFF09"
             })
           }
         ],

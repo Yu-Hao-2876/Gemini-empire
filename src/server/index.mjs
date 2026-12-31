@@ -147,6 +147,7 @@ function buildDashboardState({ limit = 60, scope, workspaceKey } = {}) {
     config.astraReasoningEffort || '',
     config.claudeModel || '',
     config.claudeAutoCleanSession ? 1 : 0,
+    config.allowClaudeFrontendEdit !== false ? 1 : 0,
     config.defaultStreamScope || 'workspace',
     config.ledgerRetentionDays || 7,
     config.maxLedgerEntries || 100,
@@ -259,7 +260,7 @@ function formatWorkerTaskResultText(res, title, { icon, label, heading }) {
 
 const server = new McpServer({
   name: 'gemini-empire',
-  version: '1.2.0',
+  version: '1.3.0',
 });
 
 // 1. 注册可视化控制台 UI 资源
@@ -269,7 +270,7 @@ server.registerResource(
   {
     title: '猫猫帝国 · Gemini 多智能体控制台',
     description:
-      '实时查看基米奶君主、小基米奶（Gemini）、大肥鱼（DeepSeek）、龙娘 Astra（Codex 秘密武器）与 Claude 娘（AGY 二次审核）任务分发状态与缓存清理',
+      '实时查看基米奶君主、小基米奶（Gemini）、大肥鱼（DeepSeek）、龙娘 Astra（Codex 秘密武器）与 Claude 娘（AGY 前端主攻/二审）任务分发状态与缓存清理',
     mimeType: 'text/html;profile=mcp-app',
     _meta: {
       ui: {
@@ -331,7 +332,7 @@ server.registerTool(
       `- 成员计数: 小基米奶 ${s.byWorker.little_gemini} | 大肥鱼 ${s.byWorker.fat_fish} | 龙娘 ${s.byWorker.astra_dragon} | Claude娘 ${s.byWorker.claude_reviewer} | 同级复核 ${s.byWorker.monarch_peer}`,
       `- 大肥鱼 (${state.config.deepseekEngine}): ${cachedHealth?.ok ? `✅ 在线 (${cachedHealth.version})` : `⚠️ ${cachedHealth?.message || '尚未配置 API 凭证'}`}`,
       `- 龙娘 Astra (Codex · 秘密武器): ${astraH?.ok ? `✅ 就绪 (${astraH.model || astraH.version})` : `⚠️ ${astraH?.message || '未检测到 Codex CLI'}`}`,
-      `- Claude 娘 (AGY · 二次审核): ${claudeH?.ok ? `✅ 就绪 (${claudeH.model})${claudeQuotaTxt}` : `⚠️ ${claudeH?.message || '未检测到 AGY CLI'}`}`,
+      `- Claude 娘 (AGY · 前端主攻/二审): ${claudeH?.ok ? `✅ 就绪 (${claudeH.model})${claudeQuotaTxt}` : `⚠️ ${claudeH?.message || '未检测到 AGY CLI'}`}`,
     ].join('\n');
 
     return {
@@ -347,7 +348,7 @@ server.registerTool(
   {
     title: '获取多智能体路由状态与建议',
     description:
-      '查询猫猫帝国当前路由模式、统计数据，并针对指定任务类型给出最优派发目标建议（小基米奶 Gemini / 大肥鱼 DeepSeek / Claude 娘二次审核 / 龙娘 Astra 秘密武器 / 君主同级）。',
+      '查询猫猫帝国当前路由模式、统计数据，并针对指定任务类型给出最优派发目标建议（小基米奶 Gemini / 大肥鱼 DeepSeek / Claude 娘前端主攻与二审 / 龙娘 Astra 秘密武器 / 君主同级）。',
     inputSchema: {
       taskKind: z
         .enum([
@@ -358,6 +359,7 @@ server.registerTool(
           'modular_dev',
           'code_review_or_edit',
           'extreme_dev_or_modeling',
+          'frontend_dev',
           'secondary_review_or_refine',
         ])
         .optional()
@@ -428,6 +430,7 @@ server.registerTool(
       claudeModel: z.enum(ALLOWED_AGY_CLAUDE_MODELS).optional(),
       claudeTimeoutMs: z.number().int().min(30000).max(600000).optional(),
       claudeAutoCleanSession: z.boolean().optional(),
+      allowClaudeFrontendEdit: z.boolean().optional(),
       defaultStreamScope: z.enum(['workspace', 'session', 'all']).optional(),
       ledgerRetentionDays: z.number().int().min(1).max(90).optional(),
       maxLedgerEntries: z.number().int().min(20).max(500).optional(),
@@ -459,7 +462,7 @@ server.registerTool(
       content: [
         {
           type: 'text',
-          text: `✅ 猫猫帝国律法已更新：模式=${updated.routingMode}，本家档位=${updated.geminiSubagentTier}，龙娘模型=${effectiveAstraLabel}，Claude模型=${updated.claudeModel}，受控编辑锁=${updated.allowControlledEdit ? '已放行' : '已锁定(仅只读)'}，奏折默认视图=${updated.defaultStreamScope}（保留 ${updated.ledgerRetentionDays} 天 / ${updated.maxLedgerEntries} 条）。`,
+          text: `✅ 猫猫帝国律法已更新：模式=${updated.routingMode}，本家档位=${updated.geminiSubagentTier}，龙娘模型=${effectiveAstraLabel}，Claude模型=${updated.claudeModel}（前端编辑=${updated.allowClaudeFrontendEdit !== false ? '已放行' : '仅只读'}），全局受控编辑锁=${updated.allowControlledEdit ? '已放行' : '已锁定(仅只读)'}，奏折默认视图=${updated.defaultStreamScope}（保留 ${updated.ledgerRetentionDays} 天 / ${updated.maxLedgerEntries} 条）。`,
         },
       ],
       structuredContent: { config: updated },
@@ -672,26 +675,26 @@ server.registerTool(
   }
 );
 
-// 8. 📖 二次审核与细化备选：派发任务给 Claude 娘 (AGY CLI 原生额度)
+// 8. 📖 前端主攻与二次审核备选：派发任务给 Claude 娘 (AGY CLI 原生额度)
 server.registerTool(
   'delegate_claude',
   {
-    title: '派发任务给 Claude 娘 (AGY 原生 · 二次审核/细化)',
+    title: '派发任务给 Claude 娘 (AGY 原生 · 前端主攻/二审)',
     description:
-      '调用 Antigravity CLI (agy) 内置的 Claude 5.5 独立额度，面向架构/代码二次审核、方案细化、边界挑刺与严谨设计复盘。默认使用 plan 只读模式并在完成后自动清理临时 CLI 对话（零历史污染）；因单次调用带完整全局上下文基线，不建议用于高频琐碎查文件。',
+      '调用 Antigravity CLI (agy) 内置的 Claude 5.5 独立额度（默认 claude-opus-5-5-medium），主攻高颜值前端 UI 设计、复杂组件与交互动效精修（默认 controlled_edit 前端受控编辑，完成后自动附带 git diff 摘要供君主验收），同时保留纯方案/代码二次审核（显式传 permissionMode="read_only"）。完成后自动清理临时 CLI 对话。因单次调用带约 40K 全局基线，极小样式微调请优先交给小基米奶。',
     inputSchema: {
-      title: z.string().min(1).max(120).describe('审核/细化任务标题'),
-      prompt: z.string().min(1).describe('待审核方案/代码变更上下文、检查重点与期望细化输出'),
+      title: z.string().min(1).max(120).describe('前端/审核任务标题'),
+      prompt: z.string().min(1).describe('明确的目标页面/组件文件、视觉交互要求或待审核上下文'),
       cwd: z.string().optional().describe('工作区目录绝对路径'),
       sessionId: z.string().optional().describe('可选：当前对话/会话标识'),
       model: z
         .enum(ALLOWED_AGY_CLAUDE_MODELS)
         .optional()
-        .describe('可选：指定 Claude 模型（默认 claude-sonnet-5-5-medium；深度架构审核可选 claude-opus-5-5-medium）'),
+        .describe('可选：指定 Claude 模型（默认 claude-opus-5-5-medium；轻量任务可选 claude-sonnet-5-5-medium）'),
       permissionMode: z
         .enum(['read_only', 'controlled_edit'])
         .optional()
-        .describe('默认 read_only（plan 只读审核）；controlled_edit 需解锁安全锁'),
+        .describe('默认 controlled_edit（前端受控编辑 accept-edits）；纯二审/挑刺显式传 read_only（plan 只读）'),
       timeoutMs: z
         .number()
         .int()
@@ -703,6 +706,7 @@ server.registerTool(
   },
   async ({ title, prompt, cwd, sessionId, model, permissionMode, timeoutMs }) => {
     const scopeCtx = touchScopeContext({ cwd, sessionId });
+    const effectivePerm = permissionMode || 'controlled_edit';
     try {
       const res = await runner.runClaudeTask({
         title,
@@ -710,7 +714,7 @@ server.registerTool(
         cwd: cwd || scopeCtx.workspacePath,
         workspacePath: scopeCtx.workspacePath,
         sessionId: scopeCtx.sessionId,
-        permissionMode: permissionMode || 'read_only',
+        permissionMode: effectivePerm,
         modelOverride: model || '',
         timeoutMs,
       });
@@ -721,7 +725,7 @@ server.registerTool(
             text: formatWorkerTaskResultText(res, title, {
               icon: '📖',
               label: 'Claude 娘 (AGY)',
-              heading: 'Claude 娘二次审核与细化意见',
+              heading: effectivePerm === 'read_only' ? 'Claude 娘二次审核与细化意见' : 'Claude 娘前端实现汇报（请君主复核并目视验收）',
             }),
           },
         ],

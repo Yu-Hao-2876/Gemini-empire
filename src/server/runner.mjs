@@ -346,7 +346,7 @@ export class TaskRunner {
   }
 
   /**
-   * 📖 Claude 娘（AGY 原生通道 · 二次审核与细化备选）任务执行器
+   * 📖 Claude 娘（AGY 原生通道 · 前端主攻设计与精修 + 二次审核备选）任务执行器
    */
   async runClaudeTask({
     title,
@@ -354,26 +354,27 @@ export class TaskRunner {
     cwd,
     workspacePath,
     sessionId = '',
-    permissionMode = 'read_only',
+    permissionMode = 'controlled_edit',
     modelOverride = '',
     timeoutMs,
   }) {
     const cfg = this.store.getConfig();
-    const requestedMode = permissionMode || 'read_only';
+    const requestedMode = permissionMode || 'controlled_edit';
+    const canClaudeEdit = cfg.allowClaudeFrontendEdit !== false || Boolean(cfg.allowControlledEdit);
 
-    if (requestedMode === 'controlled_edit' && !cfg.allowControlledEdit) {
+    if (requestedMode === 'controlled_edit' && !canClaudeEdit) {
       throw new Error(
-        '安全策略限制：当前未开启【受控编辑模式】。Claude 娘默认以 plan 只读模式执行二次审核与细化；如确需放行 accept-edits，请先开启 allowControlledEdit。'
+        '安全策略限制：当前已关闭【Claude 娘前端受控编辑】与全局【受控编辑模式】。如确需放行 accept-edits，请在控制面板或 router_set_policy 中开启 allowClaudeFrontendEdit。'
       );
     }
 
-    const effectiveModel = String(modelOverride || cfg.claudeModel || 'claude-sonnet-5-5-medium').trim();
+    const effectiveModel = String(modelOverride || cfg.claudeModel || 'claude-opus-5-5-medium').trim();
 
     const record = this.store.createTaskRecord({
       engine: 'agy_claude',
       workerType: 'claude_reviewer',
       model: effectiveModel,
-      title: title || makeSummary(prompt, 40) || 'Claude 娘二次审核任务',
+      title: title || makeSummary(prompt, 40) || 'Claude 娘前端/审核任务',
       prompt,
       cwd: cwd || '',
       workspacePath: workspacePath || cwd || '',

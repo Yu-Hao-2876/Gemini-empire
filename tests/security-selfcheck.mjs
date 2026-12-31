@@ -46,7 +46,7 @@ async function runCase(id, title, fn) {
   }
 }
 
-await runCase('SEC-01', '默认关闭安全锁时 fail-closed 拦截受控编辑越权（大肥鱼/龙娘/Claude娘）', async () => {
+await runCase('SEC-01', '安全锁 fail-closed 拦截越权（大肥鱼/龙娘默认拦截；Claude娘受独立开关控制）', async () => {
   const store = new Store(path.join(SANDBOX_DATA, 's1'));
   const runner = new TaskRunner(store);
   const checkBlocked = async (fn) => {
@@ -69,13 +69,15 @@ await runCase('SEC-01', '默认关闭安全锁时 fail-closed 拦截受控编辑
     ),
     true
   );
+  // 关闭 Claude 前端受控编辑独立开关后，同样 fail-closed 拦截
+  store.updateConfig({ allowClaudeFrontendEdit: false });
   assert.equal(
     await checkBlocked(() =>
       runner.runClaudeTask({ title: '越权Claude', prompt: 'edit', permissionMode: 'controlled_edit' })
     ),
     true
   );
-  return '三路外援 allowControlledEdit=false 全部 fail-closed 拦截生效';
+  return '大肥鱼/龙娘默认拦截，Claude 关闭独立开关后 fail-closed 拦截生效';
 });
 
 await runCase('SEC-02', '省额与高压力下修改/审阅仍 100% 锁归基米奶君主同级', async () => {
@@ -129,7 +131,8 @@ await runCase('SEC-04', '手工篡改越界配置参数加载期自动规范化�
   assert.equal(cfg.maxTurns, 20);
   assert.equal(cfg.ledgerRetentionDays, 90);
   assert.equal(cfg.maxLedgerEntries, 20);
-  assert.equal(cfg.claudeModel, 'claude-sonnet-5-5-medium');
+  assert.equal(cfg.claudeModel, 'claude-opus-5-5-medium');
+  assert.equal(cfg.allowClaudeFrontendEdit, true);
   assert.equal(cfg.defaultStreamScope, 'workspace');
   return '非法模式、模型名与越界缓存参数均已安全夹紧';
 });
@@ -186,7 +189,7 @@ await runCase('SEC-07', '防目录穿越、强制 HTTPS 传输与最新 AGY 本�
   return '越界拦截、HTTPS 强制与 Helium/Carbon 最新档位校验通过';
 });
 
-await runCase('SEC-08', 'v1.2.0 分级路由：日常分流、秘密武器龙娘高门槛与 Claude 娘二次审核', async () => {
+await runCase('SEC-08', 'v1.3.0 分级路由：日常分流、Claude 前端主攻/二审与龙娘秘密武器高门槛', async () => {
   const store = new Store(path.join(SANDBOX_DATA, 's8'));
   const autoCfg = store.getConfig();
 
@@ -209,13 +212,28 @@ await runCase('SEC-08', 'v1.2.0 分级路由：日常分流、秘密武器龙娘
   const astraFallback = recommendRoute({ config: autoCfg, taskKind: 'extreme_dev_or_modeling', hasCodexAvailable: false });
   assert.equal(astraFallback.target, 'monarch_or_peer');
 
-  // secondary_review_or_refine 推荐 Claude 娘，不可用时回退同级君主
+  // frontend_dev 默认走 Claude 娘 Opus 5.5 前端受控编辑，关闭开关退回只读，不可用回退小基米奶
+  const feRec = recommendRoute({ config: autoCfg, taskKind: 'frontend_dev', hasClaudeAvailable: true });
+  assert.equal(feRec.target, 'claude_reviewer');
+  assert.equal(feRec.permissionMode, 'controlled_edit');
+  assert.match(feRec.recommendedTool, /claude-opus-5-5-medium/);
+  const feReadOnly = recommendRoute({
+    config: { ...autoCfg, allowClaudeFrontendEdit: false },
+    taskKind: 'frontend_dev',
+    hasClaudeAvailable: true,
+  });
+  assert.equal(feReadOnly.permissionMode, 'read_only');
+  const feFallback = recommendRoute({ config: autoCfg, taskKind: 'frontend_dev', hasClaudeAvailable: false });
+  assert.equal(feFallback.target, 'little_gemini');
+
+  // secondary_review_or_refine 仍推荐 Claude 娘只读二审，不可用回退同级君主
   const claudeRec = recommendRoute({ config: autoCfg, taskKind: 'secondary_review_or_refine', hasClaudeAvailable: true });
   assert.equal(claudeRec.target, 'claude_reviewer');
+  assert.equal(claudeRec.permissionMode, 'read_only');
   const claudeFallback = recommendRoute({ config: autoCfg, taskKind: 'secondary_review_or_refine', hasClaudeAvailable: false });
   assert.equal(claudeFallback.target, 'monarch_or_peer');
 
-  return '日常分流、龙娘秘密武器高门槛与 Claude 二次审核路由全绿';
+  return '日常分流、Claude 前端主攻/二审与龙娘秘密武器高门槛路由全绿';
 });
 
 await runCase('SEC-09', '龙娘 Codex 适配器安全参数组装与 JSONL 统计解析', async () => {
@@ -266,9 +284,18 @@ await runCase('SEC-10', 'Claude 娘 AGY 适配器白名单、plan 只读模式�
   assert.ok(args.includes('plan'));
   assert.ok(args.includes('--disable-slash-commands'));
 
-  // 非法模型自动回退安全默认
+  // 非法模型自动回退安全默认（Opus 5.5）
   const fallbackArgs = buildAgyClaudeArgs({ model: 'rm -rf /', permissionMode: 'read_only', prompt: 'hi' });
-  assert.ok(fallbackArgs.includes('claude-sonnet-5-5-medium'));
+  assert.ok(fallbackArgs.includes('claude-opus-5-5-medium'));
+
+  // 前端受控编辑模式切换 accept-edits
+  const editArgs = buildAgyClaudeArgs({
+    model: 'claude-opus-5-5-medium',
+    permissionMode: 'controlled_edit',
+    timeoutMs: 90000,
+    prompt: 'polish UI',
+  });
+  assert.ok(editArgs.includes('accept-edits'));
 
   const usageSample = [
     'Gemini Models\tWeekly Limit Remaining\t70%\t2026-12-27T03:18:35Z',

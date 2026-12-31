@@ -1,12 +1,12 @@
 import { GEMINI_SUBAGENT_TIERS } from './store.mjs';
 
 /**
- * 猫猫帝国 · Gemini 多智能体路由决策器 (v1.2.0)
+ * 猫猫帝国 · Gemini 多智能体路由决策器 (v1.3.0)
  *
  * 权责与高效分流原则：
  * 1. 高耦合核心架构/最终安全审阅 (code_review_or_edit) -> 始终锁归基米奶君主或其同级高配模型 (inherit)
  * 2. 极其复杂的重度开发/建模/核心算法攻关 (extreme_dev_or_modeling) -> 仅在极高难度下才解锁秘密武器龙娘 Astra (delegate_astra)
- * 3. 二次交叉审核/方案细化 (secondary_review_or_refine) -> 推荐 Claude 娘 (delegate_claude，默认 plan 只读) 或回退同级君主复核
+ * 3. 前端设计/精修/复杂 UI 与交互 (frontend_dev) -> 优先派发 Claude 娘 (delegate_claude，默认 Opus 5.5 + 前端受控编辑)；纯二审/细化 (secondary_review_or_refine) 保留 read_only 备选
  * 4. 独立局部改测 (local_edit_and_test) / 独立模块开发 (modular_dev) -> 积极分流给本家小基米奶 (self + Helium/Hydrogen) 闭环开发自测，君主终审；额度吃紧时导流至跨号工单 (agy-handoff)
  * 5. 只读调研与批量分析 (read_analyze / batch_research) -> 已配 BYOK 且 batchSize >= 2 积极动用大肥鱼并发分流，未配 Key 时平滑回退小基米奶
  */
@@ -18,7 +18,7 @@ function resolveGeminiTier(config) {
 
 export function recommendRoute({
   config,
-  taskKind = 'read_analyze', // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit' | 'extreme_dev_or_modeling' | 'secondary_review_or_refine'
+  taskKind = 'read_analyze', // 'quick_lookup' | 'read_analyze' | 'batch_research' | 'local_edit_and_test' | 'modular_dev' | 'code_review_or_edit' | 'extreme_dev_or_modeling' | 'frontend_dev' | 'secondary_review_or_refine'
   batchSize = 1,
   quotaPressure = 'normal', // 'normal' | 'high' | 'exhausted'
   hasByokConfigured = true,
@@ -57,17 +57,44 @@ export function recommendRoute({
     };
   }
 
-  // 3. 二次审核与方案细化备选：Claude 娘（AGY 原生独立额度）
+  // 3. 前端设计、精修与复杂 UI/交互攻坚：Claude 娘主力（AGY 原生独立额度，默认 Opus 5.5）
+  if (taskKind === 'frontend_dev') {
+    if (hasClaudeAvailable) {
+      const claudeModel = config?.claudeModel || 'claude-opus-5-5-medium';
+      const allowEdit = config?.allowClaudeFrontendEdit !== false || Boolean(config?.allowControlledEdit);
+      const perm = allowEdit ? 'controlled_edit' : 'read_only';
+      return {
+        target: 'claude_reviewer',
+        workerLabel: `📖 Claude 娘 (${claudeModel} · 前端主攻)`,
+        recommendedTool: `delegate_claude(model="${claudeModel}", permissionMode="${perm}")`,
+        permissionMode: perm,
+        reason: allowEdit
+          ? '复杂前端 UI 设计、视觉精修与交互动效优先派发 Claude 娘（独立 Claude 额度，已开启前端受控编辑），完成后由君主复核 diff 并目视验收。'
+          : '前端受控编辑开关当前关闭，Claude 娘将以 plan 只读模式输出完整前端方案/代码，由君主落盘验收。',
+      };
+    }
+    const fallbackTier = resolveGeminiTier(config);
+    return {
+      target: 'little_gemini',
+      workerLabel: `小基米奶 (${fallbackTier.label} · Claude 通道未就绪回退)`,
+      geminiTier: fallbackTier.id,
+      recommendedTool: `invoke_subagent(TypeName="self", Model="${fallbackTier.invokeModel}")`,
+      permissionMode: 'controlled_edit',
+      reason: '本地 AGY CLI (Claude 通道) 未就绪，已回退至本家小基米奶处理前端任务。',
+    };
+  }
+
+  // 4. 二次审核与方案细化备选：Claude 娘（AGY 原生独立额度，显式 read_only）
   if (taskKind === 'secondary_review_or_refine') {
     if (hasClaudeAvailable) {
-      const claudeModel = config?.claudeModel || 'claude-sonnet-5-5-medium';
+      const claudeModel = config?.claudeModel || 'claude-opus-5-5-medium';
       return {
         target: 'claude_reviewer',
         workerLabel: `📖 Claude 娘 (${claudeModel} · 二次审核与细化)`,
         recommendedTool: `delegate_claude(model="${claudeModel}", permissionMode="read_only")`,
         permissionMode: 'read_only',
         reason:
-          '二次交叉审核与方案细化可优先调用 Antigravity 内置 Claude 独立额度（默认 plan 只读并自动清理临时会话），获取异构视角挑刺。',
+          '二次交叉审核与方案细化可优先调用 Antigravity 内置 Claude 独立额度（锁定 plan 只读并自动清理临时会话），获取异构视角挑刺。',
       };
     }
     return {

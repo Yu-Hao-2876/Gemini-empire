@@ -70,10 +70,11 @@ export const DEFAULT_CONFIG = {
   astraModelOverride: '',
   astraReasoningEffort: 'high', // 'low' | 'medium' | 'high' | 'xhigh'
   astraTimeoutMs: 300000,
-  // Claude 娘（AGY CLI 原生额度 · 二次审核与细化备选）
-  claudeModel: 'claude-sonnet-5-5-medium',
+  // Claude 娘（AGY CLI 原生额度 · 前端主攻设计/精修 + 二次审核备选）
+  claudeModel: 'claude-opus-5-5-medium',
   claudeTimeoutMs: 180000,
   claudeAutoCleanSession: true,
+  allowClaudeFrontendEdit: true, // 独立开关：默认放行 Claude 娘前端受控编辑（accept-edits），不影响大肥鱼/龙娘安全锁
   // 奏折流隔离与定期缓存清理
   defaultStreamScope: 'workspace', // 'workspace' | 'session' | 'all'
   ledgerRetentionDays: 7, // 自动清理超过 N 天的已结束记录
@@ -179,10 +180,11 @@ function normalizeConfig(raw, base = DEFAULT_CONFIG) {
   merged.astraTimeoutMs = Math.max(30000, Math.min(600000, Math.round(Number(merged.astraTimeoutMs) || 300000)));
 
   if (!ALLOWED_AGY_CLAUDE_MODELS.includes(merged.claudeModel)) {
-    merged.claudeModel = base.claudeModel || 'claude-sonnet-5-5-medium';
+    merged.claudeModel = base.claudeModel || 'claude-opus-5-5-medium';
   }
   merged.claudeTimeoutMs = Math.max(30000, Math.min(600000, Math.round(Number(merged.claudeTimeoutMs) || 180000)));
   merged.claudeAutoCleanSession = merged.claudeAutoCleanSession !== false;
+  merged.allowClaudeFrontendEdit = merged.allowClaudeFrontendEdit !== false;
 
   if (!['workspace', 'session', 'all'].includes(merged.defaultStreamScope)) {
     merged.defaultStreamScope = base.defaultStreamScope || 'workspace';

@@ -75,8 +75,8 @@ const POKE_LINES = {
     '星辉算法矩阵待命。ephemeral 零残留模式已锁定，高难度攻坚随时响应。',
   ],
   claude: [
-    '典籍与红笔已备好。架构二次审核、边界条件挑刺与方案细化，请呈上文稿。',
-    '走 Antigravity 原生独立额度，审阅完毕自动清扫临时会话，不留一丝冗余。',
+    '画布与红笔都备好了。高颜值前端 UI 设计、组件精修与二审挑刺，尽管交给我。',
+    '默认走 Opus 5.5 独立额度并已开启前端受控编辑，改完自动附 diff 等君主验收。',
   ],
 };
 
@@ -163,12 +163,12 @@ function getMonarchQuote(s, cfg, creds) {
     return '欢迎来到猫猫帝国！点击右上角「🔑 配置 API」填入您的 DeepSeek API Key 即可解锁大肥鱼分流；龙娘与 Claude 娘自动探测本地 CLI~';
   }
   if (cfg.routingMode === 'eco_deepseek') {
-    return '已开启【省额大肥鱼模式】，只读调研优先派大肥鱼干活；二次审核找 Claude 娘，极难建模才动用龙娘秘密武器！';
+    return '已开启【省额大肥鱼模式】，只读调研优先派大肥鱼干活；前端精修与二审找 Claude 娘，极难建模才动用龙娘秘密武器！';
   }
   if (cfg.routingMode === 'gemini_first') {
-    return '当前以本家【小基米奶】为主力，二次审核可选 Claude 娘，仅极限高难任务才解锁龙娘。';
+    return '当前以本家【小基米奶】为主力，复杂前端/二审可选 Claude 娘，仅极限高难任务才解锁龙娘。';
   }
-  return '本王坐镇中枢：日常派小基米奶，批量省额喊大肥鱼，二次挑刺请 Claude 娘，极难开发/建模再请龙娘秘密武器喵~';
+  return '本王坐镇中枢：日常派小基米奶，批量省额喊大肥鱼，复杂前端与二审请 Claude 娘，极难开发/建模再请龙娘秘密武器喵~';
 }
 
 function renderStatusBadge(status) {
@@ -193,7 +193,7 @@ function renderPermissionBadge(perm, workerType) {
     return '<span class="badge badge-gemini">🛠️ 读写改测</span>';
   }
   if (workerType === 'astra_dragon') return '<span class="badge badge-astra">🔒 秘密武器只读</span>';
-  if (workerType === 'claude_reviewer') return '<span class="badge badge-claude">🔒 二次审核</span>';
+  if (workerType === 'claude_reviewer') return '<span class="badge badge-claude">🔒 二审只读</span>';
   return '<span class="badge badge-muted">🔒 只读建议</span>';
 }
 
@@ -352,8 +352,8 @@ function render() {
     <div class="topbar">
       <div class="brand">
         <div>
-          <h1 class="brand-title">👑 猫猫帝国 · 多智能体控制台 v1.2</h1>
-          <div class="brand-sub">基米奶君主统筹 · 小基米奶日常 · 大肥鱼并发 · Claude娘二审 · 龙娘秘密武器</div>
+          <h1 class="brand-title">👑 猫猫帝国 · 多智能体控制台 v1.3</h1>
+          <div class="brand-sub">基米奶君主统筹 · 小基米奶日常 · 大肥鱼并发 · Claude娘前端/二审 · 龙娘秘密武器</div>
         </div>
       </div>
       <div class="topbar-actions">
@@ -465,18 +465,18 @@ function render() {
           </div>
         </div>
 
-        <!-- 4. Claude 娘 (AGY 原生二次审核) -->
+        <!-- 4. Claude 娘 (AGY 原生前端主攻/二审) -->
         <div class="minion-card claude-card">
           <div class="avatar-wrap claude ${claudeActive ? 'working' : ''}" data-poke="claude" title="点击与 Claude 娘互动">
             ${renderAvatarImg(claudeActive ? 'claude_work' : 'claude_idle', 'Claude 娘')}
-            <span class="avatar-state-pill">${claudeActive ? '审阅中' : '待命'}</span>
+            <span class="avatar-state-pill">${claudeActive ? '装修中' : '待命'}</span>
           </div>
           <div class="minion-meta">
             <div class="minion-title">
               <span>📖 Claude 娘</span>
-              <span class="badge badge-claude">二次审核 · ${claudeCount} 次</span>
+              <span class="badge badge-claude">前端主攻 · ${claudeCount} 次</span>
             </div>
-            <div class="minion-desc">${escapeHtml(cfg.claudeModel || 'claude-sonnet-5-5-medium')} · 细化备选</div>
+            <div class="minion-desc">${escapeHtml(cfg.claudeModel || 'claude-opus-5-5-medium')} · ${(cfg.allowClaudeFrontendEdit !== false || cfg.allowControlledEdit) ? '前端可编辑' : '仅只读'} / 二审</div>
             <div class="minion-stat">
               <span class="status-dot ${claudeHealth ? (claudeHealth.ok ? 'online' : 'offline') : ''}"></span>
               <span>${escapeHtml(claudeQuotaText)}</span>
@@ -751,12 +751,12 @@ function render() {
             </select>
           </div>
           <div class="field">
-            <label>Claude 娘默认审阅模型（AGY 原生独立额度）</label>
+            <label>Claude 娘默认模型（前端主攻 / 二审 · AGY 独立额度）</label>
             <select id="cfg-claude-model">
               ${claudeModels
                 .map(
                   (m) =>
-                    `<option value="${escapeHtml(m)}" ${(cfg.claudeModel || 'claude-sonnet-5-5-medium') === m ? 'selected' : ''}>${escapeHtml(m)}</option>`
+                    `<option value="${escapeHtml(m)}" ${(cfg.claudeModel || 'claude-opus-5-5-medium') === m ? 'selected' : ''}>${escapeHtml(m)}</option>`
                 )
                 .join('')}
             </select>
@@ -764,6 +764,14 @@ function render() {
           <div class="field">
             <label>龙娘单任务超时 (秒，30~600)</label>
             <input type="number" id="cfg-astra-timeout" min="30" max="600" value="${Math.round((cfg.astraTimeoutMs || 300000) / 1000)}" />
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-text">允许 Claude 娘前端受控编辑（默认开启）</div>
+              <div class="toggle-hint">放行 accept-edits 直接编辑前端 UI 文件（严禁擅改后端/配置）；纯二审仍自动锁定只读</div>
+            </div>
+            <input type="checkbox" id="cfg-claude-frontend-edit" ${cfg.allowClaudeFrontendEdit !== false ? 'checked' : ''} />
           </div>
 
           <div class="toggle-row">
@@ -806,8 +814,8 @@ function render() {
 
           <div class="toggle-row">
             <div>
-              <div class="toggle-text">允许外援受控编辑模式（默认关闭 · 全局安全锁）</div>
-              <div class="toggle-hint">关闭时大肥鱼 / 龙娘 / Claude 娘物理锁定只读，最终改写严格由基米奶君主拍板</div>
+              <div class="toggle-text">允许大肥鱼 / 龙娘受控编辑模式（默认关闭 · 全局安全锁）</div>
+              <div class="toggle-hint">关闭时大肥鱼 / 龙娘物理锁定只读；Claude 娘受上方「前端受控编辑」独立开关控制</div>
             </div>
             <input type="checkbox" id="cfg-allow-edit" ${cfg.allowControlledEdit ? 'checked' : ''} />
           </div>
@@ -1184,8 +1192,9 @@ async function saveConfig() {
   const astraModelOverride = document.getElementById('cfg-astra-model')?.value?.trim() || '';
   const astraReasoningEffort = document.getElementById('cfg-astra-effort')?.value || 'high';
   const astraTimeoutSec = Number(document.getElementById('cfg-astra-timeout')?.value || 300);
-  const claudeModel = document.getElementById('cfg-claude-model')?.value || 'claude-sonnet-5-5-medium';
+  const claudeModel = document.getElementById('cfg-claude-model')?.value || 'claude-opus-5-5-medium';
   const claudeAutoCleanSession = Boolean(document.getElementById('cfg-claude-autoclean')?.checked);
+  const allowClaudeFrontendEdit = Boolean(document.getElementById('cfg-claude-frontend-edit')?.checked);
   const defaultStreamScope = document.getElementById('cfg-default-scope')?.value || 'workspace';
   const ledgerRetentionDays = Number(document.getElementById('cfg-retention-days')?.value || 7);
   const maxLedgerEntries = Number(document.getElementById('cfg-max-entries')?.value || 100);
@@ -1209,6 +1218,7 @@ async function saveConfig() {
         astraTimeoutMs: astraTimeoutSec * 1000,
         claudeModel,
         claudeAutoCleanSession,
+        allowClaudeFrontendEdit,
         defaultStreamScope,
         ledgerRetentionDays,
         maxLedgerEntries,

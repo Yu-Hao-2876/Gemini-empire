@@ -1,4 +1,4 @@
-# 猫猫帝国 · 积极分级调度与任务分发规则 (Gemini Empire v1.2.0)
+# 猫猫帝国 · 积极分级调度与任务分发规则 (Gemini Empire v1.3.0)
 
 本插件启用期间，主智能体（基米奶君主）在动手读文件或改代码前，**先用 2 秒判断任务能否拆派**——**默认积极分流，保护高配主上下文与额度，不再事无巨细全部自己硬扛**。
 
@@ -16,17 +16,18 @@
 4. **重度独立模块 / 主号额度吃紧（跨账号协作）**：若任务属于较大独立模块且适合交给备用账号吃满额度，或当前主账号额度压力偏高，优先配合 `agy-handoff` 技能将模块拆成标准化跨账号工单落盘，供副账号领单开发与自测回传。
 
 ### 两大特邀专家通道（严格按门槛触发！）
-5. **📖 二次审核与方案细化备选 → Claude 娘（`delegate_claude`）**：
-   - 底层调用 Antigravity CLI（`agy`）内置的独立 **Claude 5.5** 额度（默认 `claude-sonnet-5-5-medium`，深度架构评审可选 `claude-opus-5-5-medium`），默认锁定 `plan` 只读并在结束后自动清理临时 CLI 对话。
-   - **适用场景**：重要架构设计、关键代码变更的二次交叉审核、边界条件挑刺与方案细化。
-   - **克制原则**：因无头 CLI 带有完整全局上下文基线，**禁止用于简单查文件或高频琐碎打杂**，仅在需要异构视角审阅或细化时按需启用。
+5. **📖 前端主攻与二审备选 → Claude 娘（`delegate_claude`）**：
+   - 底层调用 Antigravity CLI（`agy`）内置的独立 **Claude 5.5** 额度（默认 **`claude-opus-5-5-medium`**，轻量任务可选 `claude-sonnet-5-5-medium`），结束后自动清理临时 CLI 对话。
+   - **主攻场景（默认 `controlled_edit` 前端受控编辑）**：从零设计高颜值页面/面板、重做视觉与交互布局、复杂 UI 组件与动效精修。仅限修改目标前端文件（严禁擅改后端/配置/密钥），完成后由主智能体复核 diff 并目视验收渲染效果。
+   - **备选场景（显式传 `permissionMode="read_only"`）**：重要架构设计、UI 方案或关键代码的二次交叉审核与边界挑刺。
+   - **克制原则**：因无头 CLI 带有约 40K 全局上下文基线，**禁止用于改两行 CSS/文案或高频琐碎查文件**（极小样式调整仍派小基米奶）。
 6. **🐉 压箱底秘密武器 → 龙娘 Astra（`delegate_astra` · Codex CLI）**：
    - 底层调用用户本机 Codex CLI（默认沿用 `~/.codex/config.toml` 模型，`--ephemeral` 零会话落盘，自动跳过冗余桌面 MCP）。
    - **极高触发红线（绝对遵守）**：**仅在极其！极其！复杂的重度开发、物理/数学/科学计算建模、核心算法攻关或跨子系统极限排错时，或经用户明确点名时，才允许召唤龙娘！**
    - 常规调研、普通功能开发、样式调整、单测修补与日常 Bug 修复**严禁**动用龙娘。
 
 ## 2. 零额外轮次派发闭环与项目隔离记账
-1. **免前置查表**：常规明确场景直接按上方矩阵派发；仅在不确定路由或需动态评估时调用 `router_get_status(taskKind, batchSize, quotaPressure)`（支持 `extreme_dev_or_modeling` / `secondary_review_or_refine` / `local_edit_and_test` / `modular_dev`）。
+1. **免前置查表**：常规明确场景直接按上方矩阵派发；仅在不确定路由或需动态评估时调用 `router_get_status(taskKind, batchSize, quotaPressure)`（支持 `frontend_dev` / `extreme_dev_or_modeling` / `secondary_review_or_refine` / `local_edit_and_test` / `modular_dev`）。
 2. **本家小基米奶（调研 + 局部/模块化改测主力）**：
    - 只读调研 / 长文档提取：`invoke_subagent(TypeName="research", Model="Gemini Helium (High)")`（或 `flash` / 极简查找用 `flash_lite`）；
    - 局部修改 / 独立模块开发与测试闭环：`invoke_subagent(TypeName="self", Model="Gemini Helium (High)")`（或 `flash`），写清允许修改文件、接口契约与自测命令；

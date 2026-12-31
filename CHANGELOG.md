@@ -2,6 +2,13 @@
 
 本项目遵循 [语义化版本 (SemVer)](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-12-31
+
+### 变更 (Changed)
+- **📖 Claude 娘升级为前端主攻（兼二审备选）**：默认模型由 `claude-sonnet-5-5-medium` 升级为 **`claude-opus-5-5-medium`**，新增 `frontend_dev` 路由类型；仍保留 `secondary_review_or_refine`（显式 `read_only`）二审职责。
+- **前端受控编辑独立开关**：新增 `allowClaudeFrontendEdit`（默认开启，仅作用于 Claude 娘通道），`delegate_claude` 默认使用 `controlled_edit`（`--mode accept-edits`），并在系统提示中严格限定仅编辑目标前端/UI 文件；大肥鱼与龙娘依然受全局 `allowControlledEdit=false` fail-closed 安全锁保护。
+- **控制台卡片与文档同步**：更新侧边栏 Claude 娘卡片状态文案与设置抽屉独立开关，同步更新 `rules/AGENTS.md`、`SKILL.md` 及 `SEC-01/04/08/10` 自检用例。
+
 ## [1.2.0] - 2026-12-22
 
 ### 新增 (Added)

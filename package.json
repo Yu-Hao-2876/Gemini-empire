@@ -1,7 +1,7 @@
 {
   "name": "gemini-empire",
-  "version": "1.2.0",
-  "description": "Cat Empire (Gemini Empire) multi-agent routing & orchestration plugin for Google Antigravity with native MCP App dashboard, BYOK DeepSeek, Codex CLI secret weapon (Astra), and AGY native Claude reviewer.",
+  "version": "1.3.0",
+  "description": "Cat Empire (Gemini Empire) multi-agent routing & orchestration plugin for Google Antigravity with native MCP App dashboard, BYOK DeepSeek, Codex CLI secret weapon (Astra), and AGY native Claude Opus 5.5 frontend/reviewer.",
   "type": "module",
   "license": "MIT",
   "engines": {

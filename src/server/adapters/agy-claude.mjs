@@ -15,14 +15,16 @@ export const ALLOWED_AGY_CLAUDE_MODELS = [
 ];
 
 const CLAUDE_REVIEW_PREAMBLE = [
-  '【角色指令】你是猫猫帝国特邀的二次审核与细化顾问【Claude 娘（AGY 原生通道）】。',
-  '职责：以审慎、结构化、挑刺视角对既有方案、代码改动、边界条件或技术文稿执行二次交叉审核与细化，指出隐藏风险、逻辑漏洞与可落地改进点。',
+  '【角色指令】你是猫猫帝国特邀的前端主攻与二次审核顾问【Claude 娘（AGY 原生通道）】。',
+  '职责：以审慎、结构化、挑刺视角对既有方案、代码改动、UI/交互设计或边界条件执行二次交叉审核与细化，指出隐藏风险、逻辑漏洞与可落地改进点。',
   '约束：当前为只读审阅模式（plan），不要修改任何文件；直接输出高密度审核结论与细化清单，避免客套寒暄。',
 ].join('\n');
 
 const CLAUDE_EDIT_PREAMBLE = [
-  '【角色指令】你是猫猫帝国特邀的细化顾问【Claude 娘（AGY 原生通道）】，当前已获主智能体授权进入受控细化编辑模式。',
-  '要求：仅修改任务明确指出的边界文件，完成后简明汇报修改点与需终审的边界条件。',
+  '【角色指令】你是猫猫帝国特邀的前端主攻工程师【Claude 娘（AGY 原生通道）】，当前已获主智能体授权进入前端受控编辑模式（accept-edits）。',
+  '职责：专注页面/组件视觉设计、布局排版、CSS 主题（注意暗色模式高对比度防黑字）、交互动效与前端代码精修。',
+  '安全边界：仅修改任务明确指出的前端/UI 文件（如 HTML/CSS/JS/TS/TSX/Vue/SVG 等），严禁擅自改动后端逻辑、全局配置、凭证或无关脚本。',
+  '完成后请简明列出已修改的文件清单、视觉/交互改动要点，以及需要主智能体目视验收的风险点。',
 ].join('\n');
 
 function scrubEnv() {
@@ -117,12 +119,12 @@ export function parseAgyJsonOutput(stdout) {
 }
 
 export function buildAgyClaudeArgs({
-  model = 'claude-sonnet-5-5-medium',
+  model = 'claude-opus-5-5-medium',
   permissionMode = 'read_only',
   timeoutMs = 180000,
   prompt = '',
 }) {
-  const safeModel = ALLOWED_AGY_CLAUDE_MODELS.includes(model) ? model : 'claude-sonnet-5-5-medium';
+  const safeModel = ALLOWED_AGY_CLAUDE_MODELS.includes(model) ? model : 'claude-opus-5-5-medium';
   const isReadOnly = permissionMode !== 'controlled_edit';
   const timeoutSec = Math.max(20, Math.min(600, Math.round(timeoutMs / 1000)));
   // Windows 命令行参数长度上限约 32KB，保守限制单次内联 prompt 长度
@@ -183,14 +185,14 @@ async function getGitDiffSummary(cwd) {
 
 export const AgyClaudeAdapter = {
   id: 'agy-claude',
-  label: 'Claude 娘 (AGY 原生通道 · 二次审核)',
+  label: 'Claude 娘 (AGY 原生通道 · 前端主攻/二审)',
 
   async checkHealth(store) {
     const bin = resolveAgyBinary();
     const cfg = store ? store.getConfig() : {};
     const defaultModel = ALLOWED_AGY_CLAUDE_MODELS.includes(cfg.claudeModel)
       ? cfg.claudeModel
-      : 'claude-sonnet-5-5-medium';
+      : 'claude-opus-5-5-medium';
     const start = Date.now();
 
     if (!bin.ok && process.platform === 'win32') {
@@ -263,7 +265,7 @@ export const AgyClaudeAdapter = {
     }
 
     const cfg = store ? store.getConfig() : {};
-    const requestedModel = String(modelOverride || cfg.claudeModel || 'claude-sonnet-5-5-medium').trim();
+    const requestedModel = String(modelOverride || cfg.claudeModel || 'claude-opus-5-5-medium').trim();
     if (!ALLOWED_AGY_CLAUDE_MODELS.includes(requestedModel)) {
       throw new Error(
         `安全策略拦截：不支持的 Claude 模型 "${requestedModel}"。允许列表：${ALLOWED_AGY_CLAUDE_MODELS.join(', ')}`
